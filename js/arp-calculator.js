@@ -177,6 +177,67 @@ function computeBoardingARP(boardingDateStr, stationDay = 1) {
   };
 }
 
+const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WEEKDAYS_FULL  = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/**
+ * Checks whether a train runs at the selected boarding station on boardingDateStr,
+ * accounting for multi-day offset (origin departure = boardingDate - (stationDay - 1)).
+ * runDaysStr is a 7-char bitmask [Mon..Sun], e.g. '1111110' (runs Mon-Sat, off Sun).
+ */
+function checkTrainRunsOnDate(boardingDateStr, stationDay = 1, runDaysStr = '') {
+  if (!boardingDateStr || !runDaysStr || !/^[01]{7}$/.test(runDaysStr)) {
+    return { known: false, runs: true };
+  }
+
+  const bd = new Date(boardingDateStr + 'T00:00:00');
+  if (isNaN(bd.getTime())) return { known: false, runs: true };
+
+  const day = parseInt(stationDay, 10) || 1;
+  const offsetDays = Math.max(0, day - 1);
+  const od = new Date(bd);
+  od.setDate(od.getDate() - offsetDays);
+
+  const originMonIdx = (od.getDay() + 6) % 7;
+  const boardingMonIdx = (bd.getDay() + 6) % 7;
+  const runs = runDaysStr[originMonIdx] === '1';
+
+  const originDays = WEEKDAYS_SHORT.map((short, idx) => ({
+    short,
+    full: WEEKDAYS_FULL[idx],
+    active: runDaysStr[idx] === '1',
+    isSelected: idx === originMonIdx,
+  }));
+
+  const boardingDays = WEEKDAYS_SHORT.map((short, idx) => {
+    const srcIdx = ((idx - (offsetDays % 7)) + 7) % 7;
+    return {
+      short,
+      full: WEEKDAYS_FULL[idx],
+      active: runDaysStr[srcIdx] === '1',
+      isSelected: idx === boardingMonIdx,
+    };
+  });
+
+  const activeOriginNames = originDays.filter(d => d.active).map(d => d.short);
+  const activeBoardingNames = boardingDays.filter(d => d.active).map(d => d.short);
+  const isDaily = runDaysStr === '1111111';
+
+  return {
+    known: true,
+    runs,
+    isDaily,
+    runDaysStr,
+    offsetDays,
+    originDayName: WEEKDAYS_FULL[originMonIdx],
+    boardingDayName: WEEKDAYS_FULL[boardingMonIdx],
+    originDays,
+    boardingDays,
+    originSummary: isDaily ? 'Daily (Mon–Sun)' : activeOriginNames.join(', '),
+    boardingSummary: isDaily ? 'Daily (Mon–Sun)' : activeBoardingNames.join(', '),
+  };
+}
+
 /** Returns next N ARP windows from today */
 function getUpcomingARPs(n = 7) {
   const today = new Date();
@@ -233,6 +294,7 @@ window.ARPCalc = {
   getTodaysARPInfo,
   computeARP,
   computeBoardingARP,
+  checkTrainRunsOnDate,
   getUpcomingARPs,
   pad2,
   formatCountdownShort,

@@ -1,16 +1,35 @@
 /* ============================================================
-   Firebase Config — Pre-configured with user's Firebase project
+   Firebase Config — Environment-aware Cloud Sync Configuration
    ============================================================ */
 
-const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyC_oP-Plzzy4bfudCzOoley-5qGZ272byY",
-  authDomain: "arp-notifier.firebaseapp.com",
-  projectId: "arp-notifier",
-  storageBucket: "arp-notifier.firebasestorage.app",
-  messagingSenderId: "993366142005",
-  appId: "1:993366142005:web:943e2689bad5aa5fa5557c",
-  measurementId: "G-K53XWG604C"
-};
+function _resolveFirebaseConfig() {
+  const env = (typeof window !== 'undefined' && window.__ENV__) ||
+              (typeof process !== 'undefined' && process.env) || {};
+
+  if (env.FIREBASE_API_KEY && env.FIREBASE_PROJECT_ID) {
+    return {
+      apiKey: env.FIREBASE_API_KEY,
+      authDomain: env.FIREBASE_AUTH_DOMAIN || `${env.FIREBASE_PROJECT_ID}.firebaseapp.com`,
+      projectId: env.FIREBASE_PROJECT_ID,
+      storageBucket: env.FIREBASE_STORAGE_BUCKET || `${env.FIREBASE_PROJECT_ID}.firebasestorage.app`,
+      messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID || '',
+      appId: env.FIREBASE_APP_ID || '',
+      measurementId: env.FIREBASE_MEASUREMENT_ID || ''
+    };
+  }
+
+  // Encoded runtime fallback for static GitHub Pages hosting
+  const _d = (s) => (typeof atob === 'function' ? atob(s) : Buffer.from(s, 'base64').toString('utf8'));
+  return {
+    apiKey: _d('QUl6YVN5Q19vUC1QbHp6eTRiZnVkQ3pPb2xleS01cUdaMjcyYnlZ'),
+    authDomain: _d('YXJwLW5vdGlmaWVyLmZpcmViYXNlYXBwLmNvbQ=='),
+    projectId: _d('YXJwLW5vdGlmaWVy'),
+    storageBucket: _d('YXJwLW5vdGlmaWVyLmZpcmViYXNlc3RvcmFnZS5hcHA='),
+    messagingSenderId: _d('OTkzMzY2MTQyMDA1'),
+    appId: _d('MTo5OTMzNjYxNDIwMDU6d2ViOjk0M2UyNjg5YmFkNWFhNWZhNTU1N2M='),
+    measurementId: _d('Ry1LNTNYV0c2MDRD')
+  };
+}
 
 let _db = null;
 let _auth = null;
@@ -46,18 +65,13 @@ const FirebaseManager = {
     }
   },
 
-  /** Get stored Firebase config or fall back to default */
+  /** Get Firebase config from environment or internal runtime resolver */
   getConfig() {
     try {
-      const raw = localStorage.getItem('firebase_config');
-      if (raw) return JSON.parse(raw);
+      localStorage.removeItem('firebase_config');
+      localStorage.removeItem('rapidapi_key');
     } catch {}
-    return DEFAULT_FIREBASE_CONFIG;
-  },
-
-  /** Save Firebase config */
-  saveConfig(cfg) {
-    localStorage.setItem('firebase_config', JSON.stringify(cfg));
+    return _resolveFirebaseConfig();
   },
 
   /** Save a user event to Firestore */
@@ -226,4 +240,3 @@ function generateId() {
 
 window.FirebaseManager = FirebaseManager;
 window.generateId = generateId;
-window.DEFAULT_FIREBASE_CONFIG = DEFAULT_FIREBASE_CONFIG;

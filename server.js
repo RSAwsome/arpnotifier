@@ -98,9 +98,20 @@ function parseScheduleHtml(html, trainNumber) {
 
   if (stations.length === 0) return null;
 
+  let runDays = null;
+  const plainText = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const svcMatch = plainText.match(/Service Days\s+([A-Za-z,\s]+?)(?:This train|Q\.|Train|$)/i)
+    || plainText.match(new RegExp(`${trainNumber}[^.]*?runs on\\s+([^.]+)`, 'i'));
+  if (svcMatch) {
+    const lower = svcMatch[1].toLowerCase();
+    const mask = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(d => (lower.includes(d) ? '1' : '0')).join('');
+    if (mask.includes('1')) runDays = mask;
+  }
+
   return {
     train_number: trainNumber,
     train_name: trainName || `Train ${trainNumber}`,
+    run_days: runDays,
     source_station: stations[0],
     destination_station: stations[stations.length - 1],
     total_stations: stations.length,

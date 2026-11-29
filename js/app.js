@@ -392,7 +392,17 @@ async function fetchAndDisplayTrainSchedule(trainNumber) {
   const maxDay = destStn?.day || 1;
   const dist = destStn?.distance_km ? `${destStn.distance_km} km` : 'Complete Route';
   if (dispStats) {
-    dispStats.textContent = `${trainData.total_stations || trainData.stations?.length} Stops • ${dist} • Runs across ${maxDay} Day(s)`;
+    let runLabel = '';
+    if (trainData.run_days && /^[01]{7}$/.test(trainData.run_days)) {
+      if (trainData.run_days === '1111111') {
+        runLabel = ' • Daily (Mon–Sun)';
+      } else {
+        const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        const active = dayNames.filter((_, i) => trainData.run_days[i] === '1');
+        runLabel = ` • Runs: ${active.join(', ')}`;
+      }
+    }
+    dispStats.textContent = `${trainData.total_stations || trainData.stations?.length} Stops • ${dist} • Runs across ${maxDay} Day(s)${runLabel}`;
   }
 
   // Populate Boarding Stations Select
@@ -441,6 +451,65 @@ async function fetchAndDisplayTrainSchedule(trainNumber) {
 }
 
 /**
+ * Renders the train's weekly schedule verification banner for a boarding station & date.
+ */
+function renderWeeklyRunStatusCard(runCheck, trainNumber, stationName, stationCode, boardingDateShort, originName, originDateShort, stationDay, compact = false) {
+  if (!runCheck || !runCheck.known) return '';
+
+  const daysToShow = (stationDay > 1) ? runCheck.boardingDays : runCheck.originDays;
+  const pillsHtml = daysToShow.map(d => {
+    let style = 'padding:3px 7px;border-radius:6px;font-size:10px;font-weight:700;';
+    if (d.active && d.isSelected) {
+      style += 'background:rgba(16,185,129,0.3);color:#34d399;border:1px solid #34d399;';
+    } else if (!d.active && d.isSelected) {
+      style += 'background:rgba(239,68,68,0.3);color:#f87171;border:1px solid #ef4444;text-decoration:line-through;';
+    } else if (d.active) {
+      style += 'background:rgba(255,255,255,0.1);color:#e2e8f0;border:1px solid rgba(255,255,255,0.15);';
+    } else {
+      style += 'background:rgba(255,255,255,0.03);color:#64748b;border:1px solid rgba(255,255,255,0.06);opacity:0.65;text-decoration:line-through;';
+    }
+    return `<span style="${style}">${d.short}</span>`;
+  }).join('');
+
+  if (!runCheck.runs) {
+    return `
+      <div class="glass-card" style="background:rgba(239,68,68,0.14);border:1.5px solid rgba(239,68,68,0.55);border-radius:${compact ? '10px' : '16px'};padding:${compact ? '10px 12px' : '16px'};">
+        <div class="card-content">
+          <div class="row row-gap-sm mb-1" style="align-items:center;">
+            <span style="font-size:${compact ? '15px' : '18px'};">🚫</span>
+            <span class="text-xs font-bold uppercase tracking-wide" style="color:#f87171;">Train Not Running on Selected Boarding Date</span>
+          </div>
+          <p class="text-xs text-primary mb-2 leading-relaxed">
+            Train <strong>${escapeHtml(trainNumber)}</strong> does <strong>NOT</strong> run at <strong>${escapeHtml(stationName || stationCode)} (${escapeHtml(stationCode)})</strong> on <strong>${runCheck.boardingDayName}</strong> (${boardingDateShort}).
+            ${stationDay > 1
+              ? ` To board on ${runCheck.boardingDayName} (Day ${stationDay}), the train would need to depart origin (${escapeHtml(originName)}) on ${runCheck.originDayName} (${originDateShort}), which is an off-day.`
+              : ''}
+          </p>
+          <p class="text-xs text-muted mb-1 font-semibold">
+            ${stationDay > 1 ? `Weekly Schedule at ${escapeHtml(stationCode)} (Day ${stationDay}):` : 'Weekly Origin Schedule:'}
+            <span class="text-primary">${stationDay > 1 ? runCheck.boardingSummary : runCheck.originSummary}</span>
+          </p>
+          <div class="row row-gap-xs" style="flex-wrap:wrap;margin-top:6px;">${pillsHtml}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="glass-card" style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);border-radius:${compact ? '10px' : '14px'};padding:${compact ? '8px 10px' : '12px 14px'};">
+      <div class="card-content">
+        <div class="row row-between" style="flex-wrap:wrap;gap:6px;align-items:center;">
+          <p class="text-xs text-primary font-semibold">
+            ✅ Runs on <strong>${runCheck.boardingDayName}</strong> at <strong>${escapeHtml(stationCode)}</strong>
+          </p>
+          <div class="row row-gap-xs" style="flex-wrap:wrap;">${pillsHtml}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/**
  * Calculates and renders exact ARP opening date based on train origin departure date vs boarding date.
  */
 function calculateAndRenderTrainARP() {
@@ -471,6 +540,19 @@ function calculateAndRenderTrainARP() {
   const arp = ARPCalc.computeBoardingARP(boardingDateStr, stationDay);
   if (!arp) return;
 
+  const runCheck = ARPCalc.checkTrainRunsOnDate(boardingDateStr, stationDay, trainData.run_days);
+  const weeklyRunHtml = renderWeeklyRunStatusCard(
+    runCheck,
+    trainData.train_number,
+    stationName,
+    stationCode,
+    arp.boardingDateShort,
+    originStn.station_name,
+    arp.originDateShort,
+    arp.stationDay,
+    false
+  );
+
   // Google Calendar URL generator
   const arpYear = arp.arpDate.getFullYear();
   const arpMonth = String(arp.arpDate.getMonth() + 1).padStart(2, '0');
@@ -486,6 +568,9 @@ function calculateAndRenderTrainARP() {
     : `<span class="badge badge-warning" style="font-size:12px;padding:6px 12px;">⏳ Opens in ${ARPCalc.formatCountdownShort(arp.countdown)}</span>`;
 
   resultCard.innerHTML = `
+    <!-- Weekly Running Schedule Check (Origin & Boarding Station) -->
+    ${weeklyRunHtml}
+
     <!-- Multi-Day Origin Alert (Crucial for Avoiding Wrong Date) -->
     ${arp.isMultiDay ? `
       <div class="glass-card" style="background:rgba(245,158,11,0.12);border:1.5px solid rgba(245,158,11,0.4);border-radius:16px;padding:16px;">
@@ -1441,12 +1526,37 @@ function updateEventPreview() {
   if (!arp) { previewEl.classList.add('hidden'); return; }
 
   const originStn = AppState.currentModalTrainSchedule?.source_station;
+  const runDays = AppState.currentModalTrainSchedule?.run_days || null;
+  let boardingCode = '';
+  let boardingName = '';
+  if (boardingSelectGroup && !boardingSelectGroup.classList.contains('hidden') && boardingSelect && boardingSelect.selectedIndex >= 0) {
+    const opt = boardingSelect.options[boardingSelect.selectedIndex];
+    boardingCode = opt?.value || '';
+    boardingName = opt?.dataset?.name || boardingCode;
+  }
+  const runCheck = (trainNum && runDays)
+    ? ARPCalc.checkTrainRunsOnDate(date, stationDay, runDays)
+    : null;
+  const weeklyRunHtml = runCheck
+    ? `<div class="mb-2">${renderWeeklyRunStatusCard(
+        runCheck,
+        trainNum,
+        boardingName,
+        boardingCode,
+        arp.boardingDateShort,
+        originStn?.station_name || 'Origin',
+        arp.originDateShort,
+        arp.stationDay,
+        true
+      )}</div>`
+    : '';
 
   previewEl.classList.remove('hidden');
   previewEl.innerHTML = `
     <div class="glass-card" style="border:1.5px solid var(--accent-dim);border-radius:12px;padding:12px;">
       <div class="card-content">
         <p class="text-xs text-muted uppercase font-semibold tracking-wide mb-2">📋 Event ARP Preview</p>
+        ${weeklyRunHtml}
         ${arp.isMultiDay ? `
           <div style="background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);border-radius:8px;padding:8px 10px;" class="mb-2">
             <p class="text-xs font-semibold" style="color:#fbbf24;">
@@ -1556,43 +1666,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /* ── Settings Modal ── */
 function setupSettingsModal() {
-  // Load existing values
-  const cfg = FirebaseManager.getConfig();
-  if (cfg) {
-    document.getElementById('firebase-api-key')?.setAttribute('value', cfg.apiKey || '');
-    document.getElementById('firebase-project-id')?.setAttribute('value', cfg.projectId || '');
-    document.getElementById('firebase-app-id')?.setAttribute('value', cfg.appId || '');
-  }
-
-  const rapidKey = localStorage.getItem('rapidapi_key') || '';
-  if (rapidKey) {
-    document.getElementById('rapidapi-key')?.setAttribute('value', rapidKey);
-  }
-
-  document.getElementById('settings-form')?.addEventListener('submit', async (e) => {
+  document.getElementById('settings-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const rapidKey = document.getElementById('rapidapi-key')?.value?.trim();
-    if (rapidKey) localStorage.setItem('rapidapi_key', rapidKey);
-
-    const fbApiKey = document.getElementById('firebase-api-key')?.value?.trim();
-    const fbProjectId = document.getElementById('firebase-project-id')?.value?.trim();
-    const fbAppId = document.getElementById('firebase-app-id')?.value?.trim();
-    const fbMsgId = document.getElementById('firebase-messaging-id')?.value?.trim();
-
-    if (fbApiKey && fbProjectId) {
-      FirebaseManager.saveConfig({
-        apiKey: fbApiKey,
-        authDomain: `${fbProjectId}.firebaseapp.com`,
-        projectId: fbProjectId,
-        storageBucket: `${fbProjectId}.appspot.com`,
-        messagingSenderId: fbMsgId,
-        appId: fbAppId,
-      });
-      await FirebaseManager.init();
-      UI.toast('Firebase connected! ✅', 'success');
-    }
-
-    if (rapidKey) UI.toast('Settings saved! ✅', 'success');
     UI.closeModal('settings-modal');
   });
 }

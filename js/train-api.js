@@ -1071,6 +1071,55 @@ const TRAIN_API = {
    * Tries local backend API (/api/train/:trainNo), falls back to CORS proxies or local database.
    */
   /**
+   * Parses a service-days string (e.g. "Mon, Tue, Wed, Thu, Fri, Sat") into a 7-char bitmask [Mon..Sun].
+   */
+  parseServiceDaysMask(text) {
+    if (!text || typeof text !== 'string') return null;
+    const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    const lower = text.toLowerCase();
+    const mask = days.map(d => (lower.includes(d) ? '1' : '0')).join('');
+    return mask.includes('1') ? mask : null;
+  },
+
+  /**
+   * Fetches train metadata (real train name + weekly running days) live via Jina Reader / ConfirmTkt.
+   */
+  async fetchLiveTrainMeta(trainNumber) {
+    const num = String(trainNumber || '').trim();
+    if (!num) return { trainName: null, runDays: null };
+
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 7000);
+      const jinaUrl = `https://r.jina.ai/https://www.confirmtkt.com/train-schedule/${num}`;
+      const jRes = await fetch(jinaUrl, { signal: controller.signal });
+      clearTimeout(tid);
+      if (jRes.ok) {
+        const md = await jRes.text();
+        const h2Match = md.match(new RegExp(`##\\s*${num}\\s+([^:\\n]+):\\s*Train Route`, 'i'));
+        const bodyMatch = md.match(new RegExp(`Train\\s+${num}\\s+([^\\n]+?)\\s+runs from`, 'i'));
+        const rawName = (h2Match?.[1] || bodyMatch?.[1] || '').trim();
+        const trainName = (rawName && !/^Train\s+\d+/i.test(rawName)) ? rawName : null;
+
+        let runDays = null;
+        const svcMatch = md.match(/Service Days\s+([^\n]+)/i);
+        if (svcMatch) {
+          runDays = this.parseServiceDaysMask(svcMatch[1]);
+        } else {
+          const runsOnMatch = md.match(new RegExp(`${num}[^\\n]*?runs on\\s+([^.\\n]+)`, 'i'));
+          if (runsOnMatch) runDays = this.parseServiceDaysMask(runsOnMatch[1]);
+        }
+
+        if (trainName && typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
+          FirebaseManager.saveTrainName(num, trainName).catch(() => {});
+        }
+        return { trainName, runDays };
+      }
+    } catch (e) {}
+    return { trainName: null, runDays: null };
+  },
+
+  /**
    * Resolves a train's official name using DB-first caching (trainNo -> trainName only).
    * Checks localStorage/Firestore DB -> static catalog -> live server/proxy fetch,
    * and saves newly discovered real train names to DB for future lookups.
@@ -1112,28 +1161,8 @@ const TRAIN_API = {
     } catch (e) {}
 
     // 4. Client-side CORS-friendly live lookup via Jina Reader on ConfirmTkt
-    try {
-      const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), 7000);
-      const jinaUrl = `https://r.jina.ai/https://www.confirmtkt.com/train-schedule/${num}`;
-      const jRes = await fetch(jinaUrl, { signal: controller.signal });
-      clearTimeout(tid);
-      if (jRes.ok) {
-        const md = await jRes.text();
-        // Matches "## 17250 Cct Tpty Exp: Train Route" or "Train 17250 Cct Tpty Exp runs from"
-        const h2Match = md.match(new RegExp(`##\\s*${num}\\s+([^:\\n]+):\\s*Train Route`, 'i'));
-        const bodyMatch = md.match(new RegExp(`Train\\s+${num}\\s+([^\\n]+?)\\s+runs from`, 'i'));
-        const rawName = (h2Match?.[1] || bodyMatch?.[1] || '').trim();
-        if (rawName && !/^Train\s+\d+/i.test(rawName)) {
-          if (typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
-            FirebaseManager.saveTrainName(num, rawName).catch(() => {});
-          }
-          return rawName;
-        }
-      }
-    } catch (e) {}
-
-    return null;
+    const meta = await this.fetchLiveTrainMeta(num);
+    return meta.trainName;
   },
 
   /**
@@ -1147,8 +1176,10 @@ const TRAIN_API = {
       return { success: false, error: 'Please enter a valid 5-digit train number.' };
     }
 
-    // Resolve cached/catalog train name in parallel
+    // Resolve cached/catalog train name & live weekly schedule in parallel
     const dbTrainNamePromise = this.resolveTrainName(num);
+    const liveMetaPromise = this.fetchLiveTrainMeta(num);
+    const staticRunDays = (TRAIN_DATABASE.find(t => t.number === num) || {}).runDays || null;
 
     // 1. Try relative backend API (/api/train/:trainNo) - works on local server or Vercel
     try {
@@ -1164,6 +1195,10 @@ const TRAIN_API = {
             ? liveName
             : ((await dbTrainNamePromise) || liveName);
           json.data.train_name = resolvedName;
+          if (!json.data.run_days) {
+            const meta = await liveMetaPromise;
+            json.data.run_days = meta.runDays || staticRunDays || null;
+          }
           return { success: true, data: json.data };
         }
       }
@@ -1192,8 +1227,9 @@ const TRAIN_API = {
             day: parseInt(s.Day, 10) || 1
           }));
 
-          const resolvedName = await dbTrainNamePromise;
-          const trainName = resolvedName ||
+          const [resolvedName, meta] = await Promise.all([dbTrainNamePromise, liveMetaPromise]);
+          const finalName = resolvedName || meta.trainName;
+          const trainName = finalName ||
             `Train ${num} (${parsedStations[0].station_code} - ${parsedStations[parsedStations.length - 1].station_code})`;
 
           return {
@@ -1201,7 +1237,8 @@ const TRAIN_API = {
             data: {
               train_number: num,
               train_name: trainName,
-              has_official_name: !!resolvedName,
+              has_official_name: !!finalName,
+              run_days: meta.runDays || staticRunDays || null,
               source_station: parsedStations[0],
               destination_station: parsedStations[parsedStations.length - 1],
               total_stations: parsedStations.length,
@@ -1247,9 +1284,10 @@ const TRAIN_API = {
               day: s.schDayCnt || s.dayCnt || 1
             }));
 
+            const [dbName, meta] = await Promise.all([dbTrainNamePromise, liveMetaPromise]);
             const resolvedName = (liveData.trainName && !/^Train\s+\d+/i.test(liveData.trainName))
               ? liveData.trainName
-              : (await dbTrainNamePromise);
+              : (dbName || meta.trainName);
 
             if (liveData.trainName && typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
               FirebaseManager.saveTrainName(num, liveData.trainName).catch(() => {});
@@ -1266,6 +1304,7 @@ const TRAIN_API = {
                 train_number: num,
                 train_name: trainName,
                 has_official_name: !!resolvedName,
+                run_days: meta.runDays || staticRunDays || null,
                 source_station: parsedStations[0],
                 destination_station: parsedStations[parsedStations.length - 1],
                 total_stations: parsedStations.length,
@@ -1290,6 +1329,7 @@ const TRAIN_API = {
           train_number: localMatch.number,
           train_name: resolvedName,
           has_official_name: true,
+          run_days: localMatch.runDays || null,
           source_station: stops[0] || null,
           destination_station: stops[stops.length - 1] || null,
           total_stations: stops.length,
