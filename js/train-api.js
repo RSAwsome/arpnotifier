@@ -1096,7 +1096,7 @@ const TRAIN_API = {
       return staticMatch.name;
     }
 
-    // 3. Try fetching real train name from backend or CORS proxy
+    // 3. Try fetching real train name from backend (/api/train/:num)
     try {
       const res = await fetch(`/api/train/${num}`);
       if (res.ok) {
@@ -1107,6 +1107,28 @@ const TRAIN_API = {
             FirebaseManager.saveTrainName(num, fetchedName).catch(() => {});
           }
           return fetchedName;
+        }
+      }
+    } catch (e) {}
+
+    // 4. Client-side CORS-friendly live lookup via Jina Reader on ConfirmTkt
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 7000);
+      const jinaUrl = `https://r.jina.ai/https://www.confirmtkt.com/train-schedule/${num}`;
+      const jRes = await fetch(jinaUrl, { signal: controller.signal });
+      clearTimeout(tid);
+      if (jRes.ok) {
+        const md = await jRes.text();
+        // Matches "## 17250 Cct Tpty Exp: Train Route" or "Train 17250 Cct Tpty Exp runs from"
+        const h2Match = md.match(new RegExp(`##\\s*${num}\\s+([^:\\n]+):\\s*Train Route`, 'i'));
+        const bodyMatch = md.match(new RegExp(`Train\\s+${num}\\s+([^\\n]+?)\\s+runs from`, 'i'));
+        const rawName = (h2Match?.[1] || bodyMatch?.[1] || '').trim();
+        if (rawName && !/^Train\s+\d+/i.test(rawName)) {
+          if (typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
+            FirebaseManager.saveTrainName(num, rawName).catch(() => {});
+          }
+          return rawName;
         }
       }
     } catch (e) {}
