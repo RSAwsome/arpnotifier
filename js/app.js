@@ -568,7 +568,7 @@ function calculateAndRenderTrainARP() {
         <!-- Action Buttons -->
         <div class="stack stack-sm mt-4">
           <div class="grid-2 row-gap-sm">
-            <button type="button" class="btn btn-primary btn-sm text-center" onclick="saveTrainARPEvent('${trainData.train_number}', '${escapeHtml(trainData.train_name)}', '${stationCode}', '${escapeHtml(stationName)}', '${boardingDateStr}', '${arp.originDate.toISOString().split('T')[0]}', '${arp.arpDate.toISOString().split('T')[0]}')">
+            <button type="button" class="btn btn-primary btn-sm text-center" onclick="saveTrainARPEvent('${trainData.train_number}', '${escapeHtml(trainData.train_name)}', '${stationCode}', '${escapeHtml(stationName)}', '${boardingDateStr}', '${arp.originDate.toISOString().split('T')[0]}', '${arp.arpDate.toISOString().split('T')[0]}', ${arp.stationDay}, '${escapeHtml(originStn.station_code || stationCode)}', '${escapeHtml((trainData.destination_station || {}).station_code || '')}')">
               <span>📌 Save as My Event</span>
             </button>
             <a href="${gCalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm text-center" style="display:flex;align-items:center;justify-content:center;text-decoration:none;">
@@ -653,21 +653,25 @@ window.selectRouteStation = function(code) {
   }
 };
 
-async function saveTrainARPEvent(trainNum, trainName, stationCode, stationName, boardingDate, originDate, arpDate) {
+async function saveTrainARPEvent(trainNum, trainName, stationCode, stationName, boardingDate, originDate, arpDate, stationDay = 1, fromCode = '', toCode = '') {
   try {
-    const event = {
+    const event = buildUserEvent({
       name: `${trainNum} ${trainName} (${stationCode})`,
       date: boardingDate,
       trainNumber: trainNum,
       trainName: trainName,
-      fromStation: stationCode,
+      fromStation: fromCode || stationCode,
+      toStation: toCode || '',
       boardingStation: `${stationName} (${stationCode})`,
+      boardingStationCode: stationCode,
+      stationDay: stationDay || 1,
       notes: `Origin departs on ${originDate}. 60-day ARP opens on ${arpDate} at 8:00 AM IST.`
-    };
+    });
     await EventsManager.addEvent(event);
     UI.toast(`Saved to My Events! ARP opens on ${arpDate} at 8:00 AM IST.`, 'success');
     renderDashboard();
     renderCalendar();
+    if (typeof renderAllEvents === 'function') renderAllEvents();
   } catch (err) {
     console.error('Failed to save event:', err);
     UI.toast('Event saved locally!', 'success');
@@ -1125,15 +1129,7 @@ function renderDateDetails(dateStr) {
         <!-- User Events -->
         ${userEvents.length ? `
           <p class="text-xs text-muted uppercase tracking-wide font-semibold mb-2 mt-2">My Events</p>
-          ${userEvents.map(e => UI.renderEventCard(e, async (id) => {
-            if (confirm('Delete this event?')) {
-              await EventsManager.deleteEvent(id);
-              renderCalendar();
-              renderDateDetails(dateStr);
-              renderDashboard();
-              UI.toast('Event deleted', 'success');
-            }
-          })).join('')}` : ''}
+          ${userEvents.map(e => UI.renderEventCard(e, deleteUserEvent, openEditEventModal)).join('')}` : ''}
 
         ${!festivals.length && !userEvents.length && !isSun && !isFri
           ? `<p class="text-sm text-muted text-center py-2">No special events on this date</p>` : ''}
@@ -1178,59 +1174,225 @@ function setupAddEventButton() {
   btn?.addEventListener('click', () => openAddEventModal(AppState.selectedCalDate));
 }
 
-/* ── Add Event Modal ── */
+/* ── Delete User Event ── */
+async function deleteUserEvent(eventId) {
+  if (!confirm('Delete this event?')) return;
+  await EventsManager.deleteEvent(eventId);
+  renderCalendar();
+  if (AppState.selectedCalDate) {
+    renderDateDetails(AppState.selectedCalDate);
+  }
+  if (typeof renderAllEvents === 'function') renderAllEvents();
+  renderDashboard();
+  UI.toast('Event deleted', 'success');
+}
+
+/* ── Add / Edit Event Modal ── */
+function resetEventModalForm() {
+  const form = document.getElementById('add-event-form');
+  form?.reset();
+  const editIdEl = document.getElementById('event-edit-id');
+  if (editIdEl) editIdEl.value = '';
+  const titleEl = document.getElementById('event-modal-title');
+  if (titleEl) titleEl.textContent = '📌 Add Event';
+  const submitBtn = document.getElementById('event-submit-btn');
+  if (submitBtn) submitBtn.textContent = '💾 Save Event';
+
+  AppState.currentModalTrainSchedule = null;
+  document.getElementById('event-boarding-select-group')?.classList.add('hidden');
+  document.getElementById('event-manual-route-group')?.classList.remove('hidden');
+  document.getElementById('event-manual-boarding-group')?.classList.add('hidden');
+  document.getElementById('event-train-loading')?.classList.add('hidden');
+  document.getElementById('event-train-error')?.classList.add('hidden');
+  document.getElementById('event-train-suggestions')?.classList.add('hidden');
+  document.getElementById('event-arp-preview')?.classList.add('hidden');
+}
+
 function openAddEventModal(prefillDate) {
+  resetEventModalForm();
   UI.openModal('add-event-modal');
   if (prefillDate) {
     document.getElementById('event-date').value = prefillDate;
   }
-  // Setup train search in modal
   setupEventTrainSearch();
   setupEventFormPreview();
+  updateEventPreview();
+}
+
+async function openEditEventModal(eventId) {
+  const ev = EventsManager.events.find(e => e.id === eventId);
+  if (!ev) {
+    UI.toast('Event not found', 'warning');
+    return;
+  }
+
+  resetEventModalForm();
+  UI.openModal('add-event-modal');
+  setupEventTrainSearch();
+  setupEventFormPreview();
+
+  const editIdEl = document.getElementById('event-edit-id');
+  if (editIdEl) editIdEl.value = ev.id;
+  const titleEl = document.getElementById('event-modal-title');
+  if (titleEl) titleEl.textContent = '✏️ Edit Event';
+  const submitBtn = document.getElementById('event-submit-btn');
+  if (submitBtn) submitBtn.textContent = '💾 Update Event';
+
+  document.getElementById('event-name').value = ev.name || '';
+  document.getElementById('event-date').value = ev.date || '';
+  document.getElementById('event-train-number').value = ev.trainNumber || '';
+  document.getElementById('event-train-name').value = ev.trainName || '';
+  document.getElementById('event-from-station').value = ev.fromStation || '';
+  document.getElementById('event-to-station').value = ev.toStation || '';
+  document.getElementById('event-boarding-station').value = ev.boardingStation || '';
+  document.getElementById('event-notes').value = ev.notes || '';
+
+  updateEventPreview();
+
+  if (ev.trainNumber && /^\d{3,6}$/.test(ev.trainNumber.trim())) {
+    const preselect = ev.boardingStationCode || (ev.boardingStation?.match(/\(([A-Z0-9]+)\)/)?.[1]) || ev.fromStation || '';
+    await fetchEventTrainRoute(ev.trainNumber.trim(), preselect, ev.trainName);
+  }
 }
 
 function prefillEventFromTrain(trainNum, trainName, from, to, date) {
   UI.closeModal('train-detail-modal');
-  setTimeout(() => {
-    UI.openModal('add-event-modal');
-    document.getElementById('event-date').value = date;
+  setTimeout(async () => {
+    openAddEventModal(date);
     document.getElementById('event-train-number').value = trainNum;
     document.getElementById('event-train-name').value = trainName;
     document.getElementById('event-from-station').value = from;
     document.getElementById('event-to-station').value = to;
     document.getElementById('event-boarding-station').value = from;
     document.getElementById('event-name').value = `Train journey - ${trainName}`;
+    await fetchEventTrainRoute(trainNum, from, trainName);
     updateEventPreview();
-    setupEventTrainSearch();
   }, 300);
+}
+
+async function fetchEventTrainRoute(trainNum, preselectCode = '', existingTrainName = '') {
+  trainNum = String(trainNum || '').trim();
+  const loadingEl = document.getElementById('event-train-loading');
+  const errEl = document.getElementById('event-train-error');
+  const boardingGroup = document.getElementById('event-boarding-select-group');
+  const selectEl = document.getElementById('event-boarding-select');
+  const nameInput = document.getElementById('event-train-name');
+  const fromInput = document.getElementById('event-from-station');
+  const toInput = document.getElementById('event-to-station');
+
+  if (!trainNum || !/^\d{3,6}$/.test(trainNum)) {
+    if (errEl) {
+      errEl.textContent = 'Please enter a valid 5-digit train number.';
+      errEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  loadingEl?.classList.remove('hidden');
+  errEl?.classList.add('hidden');
+
+  const res = await TRAIN_API.fetchTrainSchedule(trainNum);
+  loadingEl?.classList.add('hidden');
+
+  if (!res.success || !res.data) {
+    AppState.currentModalTrainSchedule = null;
+    boardingGroup?.classList.add('hidden');
+    if (errEl) {
+      errEl.textContent = res.error || `Could not fetch route for train ${trainNum}.`;
+      errEl.classList.remove('hidden');
+    }
+    updateEventPreview();
+    return;
+  }
+
+  const trainData = res.data;
+  AppState.currentModalTrainSchedule = trainData;
+
+  const resolvedName = trainData.has_official_name
+    ? trainData.train_name
+    : (existingTrainName && !/^Train\s+\d+/i.test(existingTrainName) ? existingTrainName : trainData.train_name);
+
+  if (nameInput && resolvedName) nameInput.value = resolvedName;
+
+  const originStn = trainData.source_station || trainData.stations?.[0];
+  const destStn = trainData.destination_station || trainData.stations?.[trainData.stations.length - 1];
+  if (fromInput && originStn) fromInput.value = originStn.station_code || '';
+  if (toInput && destStn) toInput.value = destStn.station_code || '';
+
+  if (selectEl) {
+    selectEl.innerHTML = '';
+    (trainData.stations || []).forEach((stn, idx) => {
+      const opt = document.createElement('option');
+      opt.value = stn.station_code;
+      opt.dataset.day = stn.day || 1;
+      opt.dataset.name = stn.station_name;
+      opt.dataset.arr = stn.arrival_time || 'Start';
+      opt.dataset.dep = stn.departure_time || 'End';
+      opt.dataset.dist = stn.distance_km || 0;
+
+      const dayLabel = `Day ${stn.day || 1}`;
+      const timeLabel = stn.departure_time ? `Dep: ${stn.departure_time}` : (stn.arrival_time ? `Arr: ${stn.arrival_time}` : '');
+      opt.textContent = `[${stn.station_code}] ${stn.station_name} — ${dayLabel} • ${timeLabel} • ${stn.distance_km}km`;
+
+      if (preselectCode && stn.station_code === preselectCode) {
+        opt.selected = true;
+      } else if (!preselectCode && idx === 0) {
+        opt.selected = true;
+      }
+      selectEl.appendChild(opt);
+    });
+    boardingGroup?.classList.remove('hidden');
+  }
+
+  updateEventPreview();
 }
 
 function setupEventTrainSearch() {
   const trainInput = document.getElementById('event-train-number');
+  const fetchBtn   = document.getElementById('event-fetch-train-btn');
   const suggBox    = document.getElementById('event-train-suggestions');
+  const boardingSelect = document.getElementById('event-boarding-select');
   if (!trainInput || trainInput.dataset.setup) return;
   trainInput.dataset.setup = '1';
 
-  trainInput.addEventListener('input', () => {
+  trainInput.addEventListener('input', async () => {
     const q = trainInput.value.trim().toUpperCase();
-    if (!q || q.length < 2) { suggBox.classList.add('hidden'); return; }
+    if (!q || q.length < 2) {
+      suggBox?.classList.add('hidden');
+      return;
+    }
+
+    if (q.length === 5 && /^\d{5}$/.test(q)) {
+      suggBox?.classList.add('hidden');
+      await fetchEventTrainRoute(q);
+      return;
+    }
+
     const matches = POPULAR_TRAINS.filter(t =>
       t.number.includes(q) || t.name.toUpperCase().includes(q)
     ).slice(0, 5);
-    if (!matches.length) { suggBox.classList.add('hidden'); return; }
-    suggBox.innerHTML = matches.map(t => `
-      <div class="suggestion-item" data-num="${t.number}" data-name="${t.name}"
-           data-from="${t.from}" data-to="${t.to}">
-        <span class="font-mono font-bold text-accent text-sm">${t.number}</span>
-        <span class="text-sm text-secondary ml-2">${t.name}</span>
-      </div>`).join('');
-    suggBox.classList.remove('hidden');
+    if (!matches.length) { suggBox?.classList.add('hidden'); return; }
+    if (suggBox) {
+      suggBox.innerHTML = matches.map(t => `
+        <div class="suggestion-item" data-num="${t.number}" data-name="${t.name}"
+             data-from="${t.from}" data-to="${t.to}">
+          <span class="font-mono font-bold text-accent text-sm">${t.number}</span>
+          <span class="text-sm text-secondary ml-2">${t.name}</span>
+        </div>`).join('');
+      suggBox.classList.remove('hidden');
+    }
   });
 
-  suggBox.addEventListener('click', (e) => {
+  fetchBtn?.addEventListener('click', async () => {
+    suggBox?.classList.add('hidden');
+    const num = trainInput.value.trim();
+    if (num) await fetchEventTrainRoute(num);
+  });
+
+  suggBox?.addEventListener('click', async (e) => {
     const item = e.target.closest('[data-num]');
     if (!item) return;
-    document.getElementById('event-train-number').value = item.dataset.num;
+    trainInput.value = item.dataset.num;
     document.getElementById('event-train-name').value = item.dataset.name;
     document.getElementById('event-from-station').value = item.dataset.from;
     document.getElementById('event-to-station').value = item.dataset.to;
@@ -1239,12 +1401,18 @@ function setupEventTrainSearch() {
       document.getElementById('event-name').value = `Train - ${item.dataset.name}`;
     }
     suggBox.classList.add('hidden');
-    updateEventPreview();
+    await fetchEventTrainRoute(item.dataset.num, item.dataset.from, item.dataset.name);
   });
+
+  boardingSelect?.addEventListener('change', updateEventPreview);
 }
 
 function setupEventFormPreview() {
-  ['event-date','event-train-number','event-name'].forEach(id => {
+  const form = document.getElementById('add-event-form');
+  if (!form || form.dataset.previewSetup) return;
+  form.dataset.previewSetup = '1';
+
+  ['event-date', 'event-train-number', 'event-train-name', 'event-name'].forEach(id => {
     document.getElementById(id)?.addEventListener('input', updateEventPreview);
     document.getElementById(id)?.addEventListener('change', updateEventPreview);
   });
@@ -1252,23 +1420,45 @@ function setupEventFormPreview() {
 
 function updateEventPreview() {
   const date = document.getElementById('event-date')?.value;
-  const trainNum = document.getElementById('event-train-number')?.value;
+  const trainNum = document.getElementById('event-train-number')?.value?.trim();
+  const trainName = document.getElementById('event-train-name')?.value?.trim();
   const previewEl = document.getElementById('event-arp-preview');
   if (!previewEl) return;
   if (!date) { previewEl.classList.add('hidden'); return; }
 
-  const arp = ARPCalc.computeARP(date);
+  const boardingSelectGroup = document.getElementById('event-boarding-select-group');
+  const boardingSelect = document.getElementById('event-boarding-select');
+  let stationDay = 1;
+  let boardingLabel = '';
+
+  if (boardingSelectGroup && !boardingSelectGroup.classList.contains('hidden') && boardingSelect && boardingSelect.selectedIndex >= 0) {
+    const opt = boardingSelect.options[boardingSelect.selectedIndex];
+    stationDay = parseInt(opt?.dataset?.day || '1', 10) || 1;
+    boardingLabel = opt ? `${opt.dataset.name} (${opt.value})` : '';
+  }
+
+  const arp = ARPCalc.computeBoardingARP(date, stationDay);
   if (!arp) { previewEl.classList.add('hidden'); return; }
+
+  const originStn = AppState.currentModalTrainSchedule?.source_station;
 
   previewEl.classList.remove('hidden');
   previewEl.innerHTML = `
     <div class="glass-card" style="border:1.5px solid var(--accent-dim);border-radius:12px;padding:12px;">
       <div class="card-content">
-        <p class="text-xs text-muted uppercase font-semibold tracking-wide mb-2">📋 Event Preview</p>
+        <p class="text-xs text-muted uppercase font-semibold tracking-wide mb-2">📋 Event ARP Preview</p>
+        ${arp.isMultiDay ? `
+          <div style="background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.4);border-radius:8px;padding:8px 10px;" class="mb-2">
+            <p class="text-xs font-semibold" style="color:#fbbf24;">
+              ⚠️ Day ${arp.stationDay} Boarding: Train departs ${originStn ? escapeHtml(originStn.station_name) : 'origin'} on <strong>${arp.originDateShort}</strong> (${arp.offsetDays} day(s) earlier).
+            </p>
+          </div>
+        ` : ''}
         <div class="row row-between">
           <div>
-            <p class="text-xs text-muted">Journey Date</p>
+            <p class="text-xs text-muted">${arp.isMultiDay ? 'Boarding Date' : 'Journey Date'}</p>
             <p class="text-sm font-bold">${formatDateDisplay(date)}</p>
+            ${boardingLabel ? `<p class="text-xs text-muted">${escapeHtml(boardingLabel)}</p>` : ''}
           </div>
           <div class="text-right">
             <p class="text-xs text-muted">ARP Opens</p>
@@ -1278,8 +1468,8 @@ function updateEventPreview() {
         </div>
         ${trainNum ? `
           <div class="mt-2 row row-gap-sm">
-            <span class="train-number-badge">${trainNum}</span>
-            <span class="text-xs text-muted">${document.getElementById('event-train-name')?.value || ''}</span>
+            <span class="train-number-badge">${escapeHtml(trainNum)}</span>
+            <span class="text-xs font-semibold text-secondary">${escapeHtml(trainName || '')}</span>
           </div>` : ''}
         <div class="mt-2">
           ${arp.isOpened
@@ -1290,37 +1480,69 @@ function updateEventPreview() {
     </div>`;
 }
 
-/* ── Save Event Form ── */
+/* ── Save / Update Event Form ── */
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('add-event-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const submitBtn = e.target.querySelector('[type="submit"]');
+    const editId = document.getElementById('event-edit-id')?.value?.trim();
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Saving...';
+    submitBtn.textContent = editId ? 'Updating...' : 'Saving...';
 
-    const event = buildUserEvent({
+    const trainNumber = document.getElementById('event-train-number').value.trim();
+    const trainName = document.getElementById('event-train-name').value.trim();
+    const fromStation = document.getElementById('event-from-station').value.trim().toUpperCase();
+    const toStation = document.getElementById('event-to-station').value.trim().toUpperCase();
+
+    let boardingStation = document.getElementById('event-boarding-station').value.trim().toUpperCase();
+    let boardingStationCode = boardingStation;
+    let stationDay = 1;
+
+    const boardingSelectGroup = document.getElementById('event-boarding-select-group');
+    const boardingSelect = document.getElementById('event-boarding-select');
+    if (boardingSelectGroup && !boardingSelectGroup.classList.contains('hidden') && boardingSelect && boardingSelect.selectedIndex >= 0) {
+      const opt = boardingSelect.options[boardingSelect.selectedIndex];
+      boardingStationCode = opt.value;
+      boardingStation = `${opt.dataset.name || opt.value} (${opt.value})`;
+      stationDay = parseInt(opt.dataset.day || '1', 10) || 1;
+    }
+
+    // Save real train name to DB for future lookups across both tabs
+    if (trainNumber && trainName && typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
+      FirebaseManager.saveTrainName(trainNumber, trainName).catch(() => {});
+    }
+
+    const eventPayload = buildUserEvent({
       name: document.getElementById('event-name').value.trim(),
       date: document.getElementById('event-date').value,
-      trainNumber: document.getElementById('event-train-number').value.trim(),
-      trainName: document.getElementById('event-train-name').value.trim(),
-      fromStation: document.getElementById('event-from-station').value.trim().toUpperCase(),
-      toStation: document.getElementById('event-to-station').value.trim().toUpperCase(),
-      boardingStation: document.getElementById('event-boarding-station').value.trim().toUpperCase(),
+      trainNumber,
+      trainName,
+      fromStation,
+      toStation,
+      boardingStation,
+      boardingStationCode,
+      stationDay,
       notes: document.getElementById('event-notes').value.trim(),
     });
 
-    const { result } = await EventsManager.addEvent(event);
+    if (editId) {
+      await EventsManager.updateEvent(editId, eventPayload);
+      UI.toast('Event updated! ✅', 'success');
+    } else {
+      await EventsManager.addEvent(eventPayload);
+      UI.toast('Event saved! 🎉', 'success');
+    }
+
     submitBtn.disabled = false;
     submitBtn.textContent = '💾 Save Event';
 
     UI.closeModal('add-event-modal');
-    UI.toast('Event saved! 🎉', 'success');
-    e.target.reset();
-    document.getElementById('event-arp-preview')?.classList.add('hidden');
+    resetEventModalForm();
 
-    // Refresh UI
+    // Refresh UI across tabs
     renderCalendar();
-    if (AppState.selectedCalDate === event.date) renderDateDetails(event.date);
+    if (typeof renderAllEvents === 'function') renderAllEvents();
+    if (AppState.selectedCalDate) renderDateDetails(AppState.selectedCalDate);
     renderDashboard();
   });
 
@@ -1378,6 +1600,9 @@ function setupSettingsModal() {
 /* ── Expose globals needed by inline handlers ── */
 window.onCalDayClick = onCalDayClick;
 window.openAddEventModal = openAddEventModal;
+window.openEditEventModal = openEditEventModal;
+window.deleteUserEvent = deleteUserEvent;
+window.fetchEventTrainRoute = fetchEventTrainRoute;
 window.prefillEventFromTrain = prefillEventFromTrain;
 window.updateEventPreview = updateEventPreview;
 window.switchTab = switchTab;

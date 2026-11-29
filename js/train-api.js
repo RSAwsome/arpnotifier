@@ -1070,11 +1070,63 @@ const TRAIN_API = {
    * Fetches full train schedule & all intermediate boarding points.
    * Tries local backend API (/api/train/:trainNo), falls back to CORS proxies or local database.
    */
+  /**
+   * Resolves a train's official name using DB-first caching (trainNo -> trainName only).
+   * Checks localStorage/Firestore DB -> static catalog -> live server/proxy fetch,
+   * and saves newly discovered real train names to DB for future lookups.
+   */
+  async resolveTrainName(trainNumber) {
+    const num = String(trainNumber || '').trim();
+    if (!num) return null;
+
+    // 1. Check persistent DB (localStorage + Firestore train_names)
+    if (typeof FirebaseManager !== 'undefined' && FirebaseManager.getTrainName) {
+      try {
+        const dbName = await FirebaseManager.getTrainName(num);
+        if (dbName) return dbName;
+      } catch (e) {}
+    }
+
+    // 2. Check static train catalog
+    const staticMatch = TRAIN_DATABASE.find(t => t.number === num) || POPULAR_TRAINS.find(t => t.number === num);
+    if (staticMatch && staticMatch.name) {
+      if (typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
+        FirebaseManager.saveTrainName(num, staticMatch.name).catch(() => {});
+      }
+      return staticMatch.name;
+    }
+
+    // 3. Try fetching real train name from backend or CORS proxy
+    try {
+      const res = await fetch(`/api/train/${num}`);
+      if (res.ok) {
+        const json = await res.json();
+        const fetchedName = json?.data?.train_name;
+        if (fetchedName && !/^Train\s+\d+/i.test(fetchedName)) {
+          if (typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
+            FirebaseManager.saveTrainName(num, fetchedName).catch(() => {});
+          }
+          return fetchedName;
+        }
+      }
+    } catch (e) {}
+
+    return null;
+  },
+
+  /**
+   * Fetches full train schedule & all intermediate boarding points.
+   * Always fetches live boarding points when online (since stops/timings can change),
+   * while resolving & caching only the train name in DB.
+   */
   async fetchTrainSchedule(trainNumber) {
     const num = String(trainNumber).trim();
     if (!num || !/^\d{3,6}$/.test(num)) {
       return { success: false, error: 'Please enter a valid 5-digit train number.' };
     }
+
+    // Resolve cached/catalog train name in parallel
+    const dbTrainNamePromise = this.resolveTrainName(num);
 
     // 1. Try relative backend API (/api/train/:trainNo) - works on local server or Vercel
     try {
@@ -1082,32 +1134,65 @@ const TRAIN_API = {
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data && json.data.stations?.length > 0) {
+          const liveName = json.data.train_name;
+          if (liveName && !/^Train\s+\d+/i.test(liveName) && typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
+            FirebaseManager.saveTrainName(num, liveName).catch(() => {});
+          }
+          const resolvedName = (liveName && !/^Train\s+\d+/i.test(liveName))
+            ? liveName
+            : ((await dbTrainNamePromise) || liveName);
+          json.data.train_name = resolvedName;
           return { success: true, data: json.data };
         }
       }
     } catch (e) {
-      console.warn('Backend /api/train endpoint failed, trying fallbacks...', e);
+      console.warn('Backend /api/train endpoint unavailable, querying live schedule API...', e);
     }
 
-    // 2. Check local rich train database (instant zero-latency offline response)
-    const localMatch = TRAIN_DATABASE.find(t => t.number === num);
-    if (localMatch && localMatch.stops && localMatch.stops.length > 0) {
-      const stops = localMatch.stops;
-      return {
-        success: true,
-        data: {
-          train_number: localMatch.number,
-          train_name: localMatch.name,
-          source_station: stops[0] || null,
-          destination_station: stops[stops.length - 1] || null,
-          total_stations: stops.length,
-          stations: stops
+    // 2. Live ConfirmTkt Schedule API (date-independent, CORS-enabled, fresh boarding points)
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 7000);
+      const schUrl = `https://api.confirmtkt.com/api/trains/schedule?trainno=${num}`;
+      const schRes = await fetch(schUrl, { signal: controller.signal });
+      clearTimeout(tid);
+
+      if (schRes.ok) {
+        const schList = await schRes.json();
+        if (Array.isArray(schList) && schList.length > 0) {
+          const parsedStations = schList.map((s, idx) => ({
+            station_code: s.StationCode,
+            station_name: s.StationName || s.StationCode,
+            distance_km: parseFloat(s.Distance) || 0,
+            arrival_time: idx === 0 ? null : (s.ArrivalTime || null),
+            departure_time: idx === schList.length - 1 ? null : (s.DepartureTime || null),
+            halt_time: (s.HaltMinutes && s.HaltMinutes !== '--') ? `${s.HaltMinutes}m` : '0m',
+            day: parseInt(s.Day, 10) || 1
+          }));
+
+          const resolvedName = await dbTrainNamePromise;
+          const trainName = resolvedName ||
+            `Train ${num} (${parsedStations[0].station_code} - ${parsedStations[parsedStations.length - 1].station_code})`;
+
+          return {
+            success: true,
+            data: {
+              train_number: num,
+              train_name: trainName,
+              has_official_name: !!resolvedName,
+              source_station: parsedStations[0],
+              destination_station: parsedStations[parsedStations.length - 1],
+              total_stations: parsedStations.length,
+              stations: parsedStations
+            }
+          };
         }
-      };
+      }
+    } catch (err) {
+      console.warn('ConfirmTkt schedule API failed, trying livestatusall fallback...', err);
     }
 
-    // 3. Query ConfirmTkt live train route API (CORS enabled for client-side direct calls)
-    // Tries multiple operational dates in case train runs on specific days of the week
+    // 3. Fallback: Query ConfirmTkt livestatusall API across recent operational dates
     const dateCandidates = [];
     const now = new Date();
     for (const offset of [0, -1, 1, -2, -3]) {
@@ -1140,31 +1225,31 @@ const TRAIN_API = {
               day: s.schDayCnt || s.dayCnt || 1
             }));
 
-            const trainName = liveData.trainName ||
+            const resolvedName = (liveData.trainName && !/^Train\s+\d+/i.test(liveData.trainName))
+              ? liveData.trainName
+              : (await dbTrainNamePromise);
+
+            if (liveData.trainName && typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
+              FirebaseManager.saveTrainName(num, liveData.trainName).catch(() => {});
+            }
+
+            const trainName = resolvedName ||
               (parsedStations.length > 0
                 ? `Train ${num} (${parsedStations[0].station_code} - ${parsedStations[parsedStations.length - 1].station_code})`
                 : `Train ${num}`);
 
-            const scheduleData = {
-              train_number: num,
-              train_name: trainName,
-              source_station: parsedStations[0],
-              destination_station: parsedStations[parsedStations.length - 1],
-              total_stations: parsedStations.length,
-              stations: parsedStations
+            return {
+              success: true,
+              data: {
+                train_number: num,
+                train_name: trainName,
+                has_official_name: !!resolvedName,
+                source_station: parsedStations[0],
+                destination_station: parsedStations[parsedStations.length - 1],
+                total_stations: parsedStations.length,
+                stations: parsedStations
+              }
             };
-
-            // Dynamically cache into TRAIN_DATABASE for subsequent instantaneous lookups
-            TRAIN_DATABASE.push({
-              number: num,
-              name: trainName,
-              type: 'EXPRESS',
-              runDays: '1111111',
-              classes: ['SL', '3A', '2A', '1A'],
-              stops: parsedStations
-            });
-
-            return { success: true, data: scheduleData };
           }
         }
       } catch (err) {
@@ -1172,7 +1257,26 @@ const TRAIN_API = {
       }
     }
 
-    // 4. Fallback: Fetch via CORS proxy if running without backend node server
+    // 4. Offline Fallback: Check local rich train database
+    const localMatch = TRAIN_DATABASE.find(t => t.number === num);
+    if (localMatch && localMatch.stops && localMatch.stops.length > 0) {
+      const stops = localMatch.stops;
+      const resolvedName = (await dbTrainNamePromise) || localMatch.name;
+      return {
+        success: true,
+        data: {
+          train_number: localMatch.number,
+          train_name: resolvedName,
+          has_official_name: true,
+          source_station: stops[0] || null,
+          destination_station: stops[stops.length - 1] || null,
+          total_stations: stops.length,
+          stations: stops
+        }
+      };
+    }
+
+    // 5. Fallback: Fetch via CORS proxy if running without backend node server
     const targetUrl = `https://www.confirmtkt.com/train-schedule/${num}`;
     const corsProxies = [
       (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
@@ -1191,6 +1295,9 @@ const TRAIN_API = {
           if (typeof html === 'string') {
             const parsed = this.parseScheduleHtmlClient(html, num);
             if (parsed && parsed.stations && parsed.stations.length > 0) {
+              if (parsed.train_name && !/^Train\s+\d+/i.test(parsed.train_name) && typeof FirebaseManager !== 'undefined' && FirebaseManager.saveTrainName) {
+                FirebaseManager.saveTrainName(num, parsed.train_name).catch(() => {});
+              }
               return { success: true, data: parsed };
             }
           }

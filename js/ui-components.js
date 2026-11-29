@@ -160,9 +160,12 @@ const UI = {
   },
 
   /* ── Render Event Card ── */
-  renderEventCard(event, onDelete) {
-    const arpInfo = ARPCalc.computeARP(event.date);
-    const cd = arpInfo ? ARPCalc.getCountdownToARP(new Date(event.date + 'T00:00:00')) : null;
+  renderEventCard(event, onDelete, onEdit) {
+    const stationDay = parseInt(event.stationDay || 1, 10) || 1;
+    const arpInfo = ARPCalc.computeBoardingARP(event.date, stationDay);
+    const cd = arpInfo ? arpInfo.countdown : null;
+    const canEdit = typeof onEdit === 'function' || (typeof window !== 'undefined' && typeof window.openEditEventModal === 'function' && onDelete !== null);
+    const canDelete = typeof onDelete === 'function';
 
     return `
       <div class="glass-card event-card ${event.type || 'user-event'} stack stack-sm mb-3">
@@ -172,22 +175,25 @@ const UI = {
               <span style="font-size:20px;">${event.emoji || '📌'}</span>
               <div>
                 <p class="text-base font-bold text-primary">${event.name}</p>
-                <p class="text-xs text-muted">${formatDateDisplay(event.date)}</p>
+                <p class="text-xs text-muted">${formatDateDisplay(event.date)}${stationDay > 1 ? ` • Day ${stationDay} Boarding` : ''}</p>
               </div>
             </div>
-            ${onDelete ? `<button class="icon-btn" style="width:30px;height:30px;border-radius:8px;font-size:14px;" 
-              onclick="(${onDelete.toString()})('${event.id}')">🗑️</button>` : ''}
+            <div class="row row-gap-xs">
+              ${canEdit ? `<button type="button" class="icon-btn" title="Edit Event" aria-label="Edit Event" style="width:30px;height:30px;border-radius:8px;font-size:14px;"
+                onclick="openEditEventModal('${event.id}')">✏️</button>` : ''}
+              ${canDelete ? `<button type="button" class="icon-btn" title="Delete Event" aria-label="Delete Event" style="width:30px;height:30px;border-radius:8px;font-size:14px;"
+                onclick="deleteUserEvent('${event.id}')">🗑️</button>` : ''}
+            </div>
           </div>
           ${event.trainNumber ? `
             <div class="row row-gap-sm mb-2">
               <span class="train-number-badge">${event.trainNumber}</span>
-              <span class="text-sm text-secondary">${event.trainName || ''}</span>
+              <span class="text-sm font-semibold text-secondary">${event.trainName || ''}</span>
             </div>` : ''}
-          ${event.fromStation ? `
-            <div class="row row-gap-sm text-xs text-muted mb-2">
-              <span class="font-mono font-bold">${event.fromStation}</span>
-              <span>→</span>
-              <span class="font-mono font-bold">${event.toStation}</span>
+          ${(event.fromStation || event.boardingStation) ? `
+            <div class="row row-gap-sm text-xs text-muted mb-2" style="flex-wrap:wrap;">
+              ${event.fromStation ? `<span class="font-mono font-bold">${event.fromStation}</span>` : ''}
+              ${event.toStation ? `<span>→</span><span class="font-mono font-bold">${event.toStation}</span>` : ''}
               ${event.boardingStation ? `<span class="badge badge-success" style="font-size:9px;">Board: ${event.boardingStation}</span>` : ''}
             </div>` : ''}
           ${arpInfo ? `
@@ -197,7 +203,7 @@ const UI = {
                   <div>
                     <p class="text-xs text-muted uppercase tracking-wide font-semibold">ARP Opens</p>
                     <p class="text-sm font-bold text-accent">${arpInfo.arpDateStr}</p>
-                    <p class="text-xs text-muted">at 8:00 AM IST</p>
+                    <p class="text-xs text-muted">at 8:00 AM IST${arpInfo.isMultiDay ? ` (Origin: ${arpInfo.originDateShort})` : ''}</p>
                   </div>
                   <div class="text-right">
                     ${cd && !cd.opened
@@ -209,7 +215,7 @@ const UI = {
                 </div>
               </div>
             </div>` : ''}
-          ${event.notes ? `<p class="text-xs text-muted mt-2 italic">${event.notes}</p>` : ''}
+          ${event.notes ? `<p class="text-xs text-muted mt-2 italic">📝 ${event.notes}</p>` : ''}
         </div>
       </div>`;
   },

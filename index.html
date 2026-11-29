@@ -626,15 +626,16 @@
     </div>
   </div>
 
-  <!-- Add Event Modal -->
+  <!-- Add / Edit Event Modal -->
   <div id="add-event-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-handle"></div>
       <div class="row row-between mb-4">
-        <h2 class="text-lg font-bold">📌 Add Event</h2>
+        <h2 class="text-lg font-bold" id="event-modal-title">📌 Add Event</h2>
         <button class="icon-btn" onclick="UI.closeModal('add-event-modal')" aria-label="Close">✕</button>
       </div>
       <form id="add-event-form" class="stack stack-md">
+        <input type="hidden" id="event-edit-id" value="" />
 
         <div class="input-group">
           <label class="input-label" for="event-name">Event Name *</label>
@@ -642,33 +643,47 @@
         </div>
 
         <div class="input-group">
-          <label class="input-label" for="event-date">Journey Date *</label>
+          <label class="input-label" for="event-date">Journey / Boarding Date *</label>
           <input type="date" id="event-date" class="input-field" required onchange="updateEventPreview()" />
         </div>
 
         <div class="input-group relative">
-          <label class="input-label" for="event-train-number">Train Number</label>
-          <input type="text" id="event-train-number" class="input-field font-mono" placeholder="e.g. 12722" autocomplete="off" />
+          <label class="input-label" for="event-train-number">Train Number (5 digits)</label>
+          <div style="display:flex;gap:8px;">
+            <input type="tel" id="event-train-number" class="input-field font-mono font-bold" placeholder="e.g. 17250 or 12723" maxlength="5" inputmode="numeric" autocomplete="off" />
+            <button type="button" id="event-fetch-train-btn" class="btn btn-primary btn-sm" style="white-space:nowrap;padding:0 14px;">Fetch</button>
+          </div>
           <div id="event-train-suggestions" class="suggestions-box hidden"></div>
         </div>
 
+        <div id="event-train-loading" class="hidden text-xs text-accent font-semibold">
+          ⏳ Fetching train name & boarding stations...
+        </div>
+        <div id="event-train-error" class="hidden text-xs text-danger font-semibold"></div>
+
         <div class="input-group">
           <label class="input-label" for="event-train-name">Train Name</label>
-          <input type="text" id="event-train-name" class="input-field" placeholder="auto-filled from train number" />
+          <input type="text" id="event-train-name" class="input-field" placeholder="Auto-filled from DB / live API" />
         </div>
 
-        <div class="grid-2">
+        <!-- Boarding Station Dropdown (populated when train schedule is fetched, same as Trains tab) -->
+        <div class="input-group hidden" id="event-boarding-select-group">
+          <label class="input-label" for="event-boarding-select">Select Boarding Station (Day & Timings)</label>
+          <select id="event-boarding-select" class="input-field font-mono" style="font-size:13px;padding:12px 10px;"></select>
+        </div>
+
+        <div class="grid-2" id="event-manual-route-group">
           <div class="input-group">
-            <label class="input-label" for="event-from-station">From</label>
-            <input type="text" id="event-from-station" class="input-field font-mono" placeholder="SC" />
+            <label class="input-label" for="event-from-station">Origin / From</label>
+            <input type="text" id="event-from-station" class="input-field font-mono" placeholder="e.g. CCT" />
           </div>
           <div class="input-group">
-            <label class="input-label" for="event-to-station">To</label>
-            <input type="text" id="event-to-station" class="input-field font-mono" placeholder="NDLS" />
+            <label class="input-label" for="event-to-station">Destination / To</label>
+            <input type="text" id="event-to-station" class="input-field font-mono" placeholder="e.g. TPTY" />
           </div>
         </div>
 
-        <div class="input-group">
+        <div class="input-group hidden" id="event-manual-boarding-group">
           <label class="input-label" for="event-boarding-station">Boarding Station</label>
           <input type="text" id="event-boarding-station" class="input-field font-mono" placeholder="same as From or intermediate" />
         </div>
@@ -678,10 +693,10 @@
           <input type="text" id="event-notes" class="input-field" placeholder="PNR, seat class, etc." />
         </div>
 
-        <!-- ARP Preview (auto-updates) -->
+        <!-- ARP Preview (auto-updates with multi-day origin rule) -->
         <div id="event-arp-preview" class="hidden"></div>
 
-        <button type="submit" class="btn btn-primary btn-full">
+        <button type="submit" id="event-submit-btn" class="btn btn-primary btn-full">
           💾 Save Event
         </button>
       </form>
@@ -779,13 +794,13 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=2.2.0"></script>
-<script src="js/festivals.js?v=2.2.0"></script>
-<script src="js/firebase-config.js?v=2.2.0"></script>
-<script src="js/train-api.js?v=2.2.0"></script>
-<script src="js/events-manager.js?v=2.2.0"></script>
-<script src="js/ui-components.js?v=2.2.0"></script>
-<script src="js/app.js?v=2.2.0"></script>
+<script src="js/arp-calculator.js?v=2.3.0"></script>
+<script src="js/festivals.js?v=2.3.0"></script>
+<script src="js/firebase-config.js?v=2.3.0"></script>
+<script src="js/train-api.js?v=2.3.0"></script>
+<script src="js/events-manager.js?v=2.3.0"></script>
+<script src="js/ui-components.js?v=2.3.0"></script>
+<script src="js/app.js?v=2.3.0"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──
@@ -882,15 +897,7 @@
       UI.empty(container, '📌', 'No saved events', 'Tap + Add to create your first event');
       return;
     }
-    container.innerHTML = events.map(e => UI.renderEventCard(e, async (id) => {
-      if (confirm('Delete this event?')) {
-        await EventsManager.deleteEvent(id);
-        renderAllEvents();
-        renderCalendar();
-        renderDashboard();
-        UI.toast('Event deleted', 'success');
-      }
-    })).join('');
+    container.innerHTML = events.map(e => UI.renderEventCard(e, deleteUserEvent, openEditEventModal)).join('');
   }
 </script>
 </body>

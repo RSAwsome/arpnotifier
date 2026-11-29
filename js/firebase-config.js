@@ -28,7 +28,7 @@ const FirebaseManager = {
     }
     try {
       const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.14.0/firebase-app.js');
-      const { getFirestore, collection, doc, setDoc, getDocs, deleteDoc, query, orderBy, onSnapshot }
+      const { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, onSnapshot }
         = await import('https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js');
 
       if (getApps().length === 0) {
@@ -37,7 +37,7 @@ const FirebaseManager = {
 
       _db = getFirestore(_app);
       this.initialized = true;
-      this._firestore = { collection, doc, setDoc, getDocs, deleteDoc, query, orderBy, onSnapshot };
+      this._firestore = { collection, doc, setDoc, getDoc, getDocs, deleteDoc, query, orderBy, onSnapshot };
       console.log('Firebase: Connected to project "arp-notifier" ✓');
       return true;
     } catch (err) {
@@ -138,6 +138,84 @@ const FirebaseManager = {
     local.forEach(e => map.set(e.id, e));
     remote.forEach(e => map.set(e.id, e));
     return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
+  },
+
+  // ── Train Name DB (caches trainNo -> trainName only; boarding points stay live) ──
+
+  _isGenericTrainName(trainNo, name) {
+    if (!name || typeof name !== 'string') return true;
+    const trimmed = name.trim();
+    if (!trimmed) return true;
+    if (trimmed === String(trainNo)) return true;
+    if (/^Train\s+\d+(\s*\([^)]+\))?$/i.test(trimmed)) return true;
+    return false;
+  },
+
+  _loadTrainNamesLocal() {
+    try {
+      return JSON.parse(localStorage.getItem('train_names_db') || '{}');
+    } catch { return {}; }
+  },
+
+  _saveTrainNameLocal(trainNo, trainName) {
+    const map = this._loadTrainNamesLocal();
+    map[String(trainNo)] = { name: trainName, updatedAt: new Date().toISOString() };
+    try {
+      localStorage.setItem('train_names_db', JSON.stringify(map));
+    } catch {}
+  },
+
+  /** Get cached train name from localStorage or Firestore DB */
+  async getTrainName(trainNo) {
+    const num = String(trainNo || '').trim();
+    if (!num) return null;
+
+    const localMap = this._loadTrainNamesLocal();
+    const localEntry = localMap[num];
+    if (localEntry && !this._isGenericTrainName(num, localEntry.name)) {
+      return localEntry.name;
+    }
+
+    if (!this.initialized || !_db || !this._firestore?.getDoc) return null;
+
+    try {
+      const { doc, getDoc } = this._firestore;
+      const snap = await getDoc(doc(_db, 'train_names', num));
+      if (snap.exists()) {
+        const data = snap.data();
+        if (data && !this._isGenericTrainName(num, data.trainName)) {
+          this._saveTrainNameLocal(num, data.trainName);
+          return data.trainName;
+        }
+      }
+    } catch (err) {
+      console.warn('Firestore train_names lookup failed:', err);
+    }
+    return null;
+  },
+
+  /** Save train name to localStorage and Firestore DB for future lookups */
+  async saveTrainName(trainNo, trainName) {
+    const num = String(trainNo || '').trim();
+    const name = String(trainName || '').trim();
+    if (!num || this._isGenericTrainName(num, name)) return false;
+
+    this._saveTrainNameLocal(num, name);
+
+    if (!this.initialized || !_db) return true;
+
+    try {
+      const { doc, setDoc } = this._firestore;
+      await setDoc(doc(_db, 'train_names', num), {
+        trainNo: num,
+        trainName: name,
+        updatedAt: new Date().toISOString()
+      });
+      return true;
+    } catch (err) {
+      console.warn('Firestore train_names save failed:', err);
+      return true;
+    }
   },
 };
 

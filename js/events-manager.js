@@ -21,6 +21,20 @@ const EventsManager = {
     return { event, result };
   },
 
+  async updateEvent(eventId, eventData) {
+    const existing = this.events.find(e => e.id === eventId);
+    const updated = {
+      ...(existing || {}),
+      ...eventData,
+      id: eventId,
+      createdAt: existing?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    const result = await FirebaseManager.saveEvent(updated);
+    this.events = await FirebaseManager.loadEvents();
+    return { event: updated, result };
+  },
+
   async deleteEvent(eventId) {
     await FirebaseManager.deleteEvent(eventId);
     this.events = this.events.filter(e => e.id !== eventId);
@@ -49,9 +63,21 @@ const EventsManager = {
   },
 };
 
-/** Build a new user-event object */
-function buildUserEvent({ name, date, trainNumber, trainName, fromStation, toStation, boardingStation, notes }) {
-  const arpInfo = ARPCalc.computeARP(date);
+/** Build a new user-event object with accurate boarding-day ARP calculation */
+function buildUserEvent({
+  name,
+  date,
+  trainNumber,
+  trainName,
+  fromStation,
+  toStation,
+  boardingStation,
+  boardingStationCode,
+  stationDay,
+  notes
+}) {
+  const dayNum = parseInt(stationDay || 1, 10) || 1;
+  const arpInfo = ARPCalc.computeBoardingARP(date, dayNum);
   return {
     name,
     date,
@@ -60,6 +86,9 @@ function buildUserEvent({ name, date, trainNumber, trainName, fromStation, toSta
     fromStation: fromStation || '',
     toStation: toStation || '',
     boardingStation: boardingStation || '',
+    boardingStationCode: boardingStationCode || '',
+    stationDay: dayNum,
+    originDate: arpInfo ? arpInfo.originDateStr : date,
     notes: notes || '',
     isSpecial: true,
     arpDate: arpInfo ? arpInfo.arpDateStr : '',
