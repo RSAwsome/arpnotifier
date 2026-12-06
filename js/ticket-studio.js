@@ -30,14 +30,14 @@
   };
 
   const SAMPLE_TICKETS = [
-    { id: 't1', date: '2026-12-17', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', price: '322', name: 'Ramsai', age: '22', coach: 'RLWL', seat: '13', type: '-', trNo: '18520' },
-    { id: 't2', date: '2026-12-18', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', price: '322', name: 'Ramsai', age: '22', coach: 'S2', seat: '2', type: 'Mb', trNo: '18520' },
-    { id: 't3', date: '2026-12-18', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', price: '322', name: 'Surya', age: '22', coach: 'S4', seat: '40', type: 'Su', trNo: '18520' },
-    { id: 't8', date: '2027-01-03', train: 'Akpchz', src: 'ndd', dest: 'chz', price: '307', name: 'Ramsai', age: '22', coach: 'S10', seat: '8', type: 'Su', trNo: '17233' },
-    { id: 't4', date: '2027-01-19', train: 'Gdvri', src: 'ndd', dest: 'SC', price: '347', name: 'Ramsai', age: '22', coach: 'Glwl', seat: '188', type: '-', trNo: '12727' },
-    { id: 't5', date: '2027-01-19', train: 'vska', src: 'ndd', dest: 'SC', price: '307', name: 'Ramsai', age: '22', coach: 'Rlwl', seat: '5', type: '-', trNo: '12703' },
-    { id: 't6', date: '2027-01-22', train: 'Nydri', src: 'Sc', dest: 'tpty', price: '442', name: 'Ramsai', age: '22', coach: 'S6', seat: '6', type: 'Ub', trNo: '12734' },
-    { id: 't7', date: '2027-01-22', train: 'cct', src: 'ndd', dest: 'Tpty', price: '342', name: 'Ramsai', age: '22', coach: 'S6', seat: '40', type: 'Su', trNo: '17250' }
+    { id: 't1', date: '2026-12-17', task: 'sell', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'RLWL', seat: '13', type: '-', trNo: '18520' },
+    { id: 't2', date: '2026-12-18', task: 'sell', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'S2', seat: '2', type: 'Mb', trNo: '18520' },
+    { id: 't3', date: '2026-12-18', task: 'others', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Surya', price: '322', age: '22', coach: 'S4', seat: '40', type: 'Su', trNo: '18520' },
+    { id: 't8', date: '2027-01-03', task: 'self', train: 'Akpchz', src: 'ndd', dest: 'chz', name: 'Ramsai', price: '307', age: '22', coach: 'S10', seat: '8', type: 'Su', trNo: '17233' },
+    { id: 't4', date: '2027-01-19', task: 'sell', train: 'Gdvri', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '347', age: '22', coach: 'Glwl', seat: '188', type: '-', trNo: '12727' },
+    { id: 't5', date: '2027-01-19', task: 'sell', train: 'vska', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '307', age: '22', coach: 'Rlwl', seat: '5', type: '-', trNo: '12703' },
+    { id: 't6', date: '2027-01-22', task: 'self', train: 'Nydri', src: 'Sc', dest: 'tpty', name: 'Ramsai', price: '442', age: '22', coach: 'S6', seat: '6', type: 'Ub', trNo: '12734' },
+    { id: 't7', date: '2027-01-22', task: 'others', train: 'cct', src: 'ndd', dest: 'Tpty', name: 'Ramsai', price: '342', age: '22', coach: 'S6', seat: '40', type: 'Su', trNo: '17250' }
   ];
 
   const FULL_MONTH_NAMES = [
@@ -79,7 +79,13 @@
   let genState = structuredClone(DEFAULT_GENERATOR_STATE);
   let tickets = [];
   let sortState = { key: 'date', dir: 'asc' };
-  let filterState = { search: '', fromDate: '', toDate: '', status: 'all', name: 'all', route: 'all' };
+  let filterState = { search: '', task: 'all', fromDate: '', toDate: '', status: 'all', name: 'all', route: 'all' };
+
+  function normalizeTask(val) {
+    const v = String(val || '').trim().toLowerCase();
+    if (v === 'self' || v === 'others' || v === 'sell') return v;
+    return 'sell';
+  }
 
   function notify(msg, type = 'success') {
     if (typeof window.UI !== 'undefined' && typeof window.UI.toast === 'function') {
@@ -297,14 +303,16 @@
     const q = filterState.search.trim().toLowerCase();
 
     const filtered = tickets.filter(t => {
+      const tTask = normalizeTask(t.task);
       if (q) {
         const humanSub = formatISOToHumanSublabel(t.date);
-        const hay = [t.date, humanSub, t.train, t.src, t.dest, t.price, t.name, t.age, t.coach, t.seat, t.type, t.trNo]
+        const hay = [t.date, tTask, humanSub, t.train, t.src, t.dest, t.name, t.price, t.age, t.coach, t.seat, t.type, t.trNo]
           .join(' ')
           .toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
+      if (filterState.task !== 'all' && tTask !== filterState.task) return false;
       if (filterState.fromDate && t.date < filterState.fromDate) return false;
       if (filterState.toDate && t.date > filterState.toDate) return false;
 
@@ -373,11 +381,12 @@
 
     const colDisplayNames = {
       date: sortState.dir === 'asc' ? 'Date (Earliest First)' : 'Date (Latest First)',
+      task: `Task (${sortState.dir.toUpperCase()})`,
       train: `Train (${sortState.dir.toUpperCase()})`,
       src: `Src (${sortState.dir.toUpperCase()})`,
       dest: `Dest (${sortState.dir.toUpperCase()})`,
-      price: `Price (${sortState.dir.toUpperCase()})`,
       name: `Name (${sortState.dir.toUpperCase()})`,
+      price: `Price (${sortState.dir.toUpperCase()})`,
       age: `Age (${sortState.dir.toUpperCase()})`,
       coach: `Coach (${sortState.dir.toUpperCase()})`,
       seat: `Seat (${sortState.dir.toUpperCase()})`,
@@ -390,19 +399,21 @@
     if (rows.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="12" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
+          <td colspan="13" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
             No tickets match your current filters. Tap <strong>Reset Filters</strong> or <strong>+ Add Ticket</strong>.
           </td>
         </tr>`;
       return;
     }
 
-    const textCols = ['train', 'src', 'dest', 'price', 'name', 'age', 'coach', 'seat', 'type', 'trNo'];
+    const textCols = ['train', 'src', 'dest', 'name', 'price', 'age', 'coach', 'seat', 'type', 'trNo'];
 
     tbody.innerHTML = rows.map(ticket => {
       const wl = isWaitlistCoach(ticket.coach);
       const isPast = ticket.date && ticket.date < todayISO;
       const coachClass = wl ? 'tas-coach-wl' : 'tas-coach-cnf';
+      const taskVal = normalizeTask(ticket.task);
+      const taskTitle = taskVal === 'self' ? 'Self (tap to change)' : (taskVal === 'others' ? 'Others (tap to change)' : 'Sell (tap to change)');
 
       const dateCell = `
         <td>
@@ -413,6 +424,12 @@
               ${escapeHtml(formatISOToHumanSublabel(ticket.date))}${isPast ? ' • Past' : ''}
             </span>
           </div>
+        </td>`;
+
+      const taskCell = `
+        <td style="text-align:center;">
+          <button type="button" data-action="edit-task" data-id="${escapeHtml(ticket.id)}" data-task="${taskVal}"
+            class="tas-task-badge tas-task-${taskVal}" title="${taskTitle}">S</button>
         </td>`;
 
       const otherCells = textCols.map(col => {
@@ -435,6 +452,7 @@
       return `
         <tr>
           ${dateCell}
+          ${taskCell}
           ${otherCells}
           <td style="text-align:right;">
             <div class="row row-gap-xs" style="justify-content:flex-end;">
@@ -626,11 +644,12 @@
       const newTicket = {
         id: 't_' + Date.now(),
         date: (fd.get('date') || getTodayISODate()).toString().trim(),
+        task: normalizeTask(fd.get('task')),
         train: (fd.get('train') || '').toString().trim(),
         src: (fd.get('src') || '').toString().trim(),
         dest: (fd.get('dest') || '').toString().trim(),
-        price: (fd.get('price') || '').toString().trim(),
         name: (fd.get('name') || '').toString().trim(),
+        price: (fd.get('price') || '').toString().trim(),
         age: (fd.get('age') || '').toString().trim(),
         coach: (fd.get('coach') || '').toString().trim(),
         seat: (fd.get('seat') || '').toString().trim(),
@@ -648,6 +667,20 @@
 
     const tbody = document.getElementById('ticketsTableBody');
     tbody?.addEventListener('change', (e) => {
+      const taskSelect = e.target.closest('.tas-task-select');
+      if (taskSelect) {
+        const id = taskSelect.getAttribute('data-id');
+        const newTask = normalizeTask(taskSelect.value);
+        const ticket = tickets.find(t => t.id === id);
+        if (ticket) {
+          ticket.task = newTask;
+          saveTicketsToStorage();
+          renderTicketsTable();
+          notify(`Task updated to ${newTask.toUpperCase()}`, 'success');
+        }
+        return;
+      }
+
       const dateInput = e.target.closest('.row-date-input');
       if (!dateInput) return;
       const id = dateInput.getAttribute('data-id');
@@ -663,6 +696,10 @@
     });
 
     tbody?.addEventListener('focusout', (e) => {
+      if (e.target.closest('.tas-task-select')) {
+        renderTicketsTable();
+        return;
+      }
       const cell = e.target.closest('.editable-cell');
       if (!cell) return;
       const id = cell.getAttribute('data-id');
@@ -693,7 +730,19 @@
       if (!btn) return;
       const action = btn.getAttribute('data-action');
       const id = btn.getAttribute('data-id');
-      if (action === 'use-alert') {
+      if (action === 'edit-task') {
+        const curTask = normalizeTask(btn.getAttribute('data-task'));
+        const sel = document.createElement('select');
+        sel.className = 'tas-task-select';
+        sel.setAttribute('data-id', id);
+        sel.innerHTML = `
+          <option value="sell" ${curTask === 'sell' ? 'selected' : ''}>Sell</option>
+          <option value="self" ${curTask === 'self' ? 'selected' : ''}>Self</option>
+          <option value="others" ${curTask === 'others' ? 'selected' : ''}>Others</option>
+        `;
+        btn.replaceWith(sel);
+        sel.focus();
+      } else if (action === 'use-alert') {
         useTicketInGenerator(id);
       } else if (action === 'delete-row') {
         tickets = tickets.filter(t => t.id !== id);
@@ -726,6 +775,10 @@
       filterState.search = e.target.value;
       renderTicketsTable();
     });
+    document.getElementById('filterTask')?.addEventListener('change', (e) => {
+      filterState.task = e.target.value;
+      renderTicketsTable();
+    });
     document.getElementById('filterFromDate')?.addEventListener('change', (e) => {
       filterState.fromDate = e.target.value;
       renderTicketsTable();
@@ -748,12 +801,12 @@
     });
 
     document.getElementById('btnClearFilters')?.addEventListener('click', () => {
-      filterState = { search: '', fromDate: '', toDate: '', status: 'all', name: 'all', route: 'all' };
+      filterState = { search: '', task: 'all', fromDate: '', toDate: '', status: 'all', name: 'all', route: 'all' };
       ['filterSearch', 'filterFromDate', 'filterToDate'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
-      ['filterStatus', 'filterName', 'filterRoute'].forEach(id => {
+      ['filterTask', 'filterStatus', 'filterName', 'filterRoute'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = 'all';
       });
@@ -805,7 +858,9 @@
       const savedTickets = localStorage.getItem(STORAGE_KEYS.TICKETS_DATA);
       if (savedTickets) {
         const parsed = JSON.parse(savedTickets);
-        tickets = Array.isArray(parsed) ? parsed : structuredClone(SAMPLE_TICKETS);
+        tickets = Array.isArray(parsed)
+          ? parsed.map(t => ({ ...t, task: normalizeTask(t.task) }))
+          : structuredClone(SAMPLE_TICKETS);
       } else {
         tickets = structuredClone(SAMPLE_TICKETS);
       }

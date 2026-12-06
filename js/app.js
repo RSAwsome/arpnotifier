@@ -656,13 +656,13 @@ function calculateAndRenderTrainARP() {
             <button type="button" class="btn btn-primary btn-sm text-center" onclick="saveTrainARPEvent('${trainData.train_number}', '${escapeHtml(trainData.train_name)}', '${stationCode}', '${escapeHtml(stationName)}', '${boardingDateStr}', '${arp.originDate.toISOString().split('T')[0]}', '${arp.arpDate.toISOString().split('T')[0]}', ${arp.stationDay}, '${escapeHtml(originStn.station_code || stationCode)}', '${escapeHtml((trainData.destination_station || {}).station_code || '')}')">
               <span>📌 Save as My Event</span>
             </button>
-            <a href="${gCalUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm text-center" style="display:flex;align-items:center;justify-content:center;text-decoration:none;">
-              <span>📅 Google Calendar</span>
-            </a>
+            <button type="button" class="btn btn-secondary btn-sm text-center" style="display:flex;align-items:center;justify-content:center;" onclick="addToSamsungCalendar('${trainData.train_number}', '${escapeHtml(trainData.train_name)}', '${stationCode}', '${escapeHtml(stationName)}', '${arp.boardingDateStr}', '${arp.originDateStr}', '${arpYear}${arpMonth}${arpDay}')">
+              <span>📅 Samsung Calendar</span>
+            </button>
           </div>
-          <a href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-sm text-center w-full" style="display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;">
-            <span>🎫 Book Official on IRCTC Portal →</span>
-          </a>
+          <button type="button" class="btn btn-accent btn-sm text-center w-full" style="display:flex;align-items:center;justify-content:center;gap:6px;" onclick="openRailOneApp()">
+            <span>🚄 Book on RailOne App →</span>
+          </button>
           <div class="row row-between mt-2 pt-2" style="border-top:1px dashed rgba(255,255,255,0.1);font-size:11px;">
             <span class="text-muted">Official Verification:</span>
             <div class="row row-gap-sm">
@@ -707,26 +707,84 @@ function renderTrainFullRoute(stations, selectedCode) {
   container.innerHTML = stations.map((stn, idx) => {
     const isSelected = stn.station_code === selectedCode;
     return `
-      <div class="glass-card row row-between" style="padding:10px 14px;border-radius:12px;border:${isSelected ? '1.5px solid var(--accent)' : '1px solid var(--glass-border)'};background:${isSelected ? 'var(--accent-glass)' : 'transparent'};cursor:pointer;" onclick="selectRouteStation('${stn.station_code}')">
-        <div class="row row-gap-sm" style="align-items:center;">
-          <span class="font-mono text-xs text-muted" style="width:24px;">${idx + 1}</span>
-          <div>
-            <div class="row row-gap-xs" style="align-items:center;">
-              <span class="font-bold text-sm text-primary">${escapeHtml(stn.station_name)}</span>
-              <span class="font-mono text-xs text-accent font-bold">(${escapeHtml(stn.station_code)})</span>
-              <span class="badge" style="font-size:9px;padding:2px 6px;background:rgba(255,255,255,0.1);">Day ${stn.day}</span>
+      <div class="glass-card" style="flex-shrink:0;padding:10px 12px;border-radius:12px;border:${isSelected ? '1.5px solid var(--accent)' : '1px solid var(--glass-border)'};background:${isSelected ? 'var(--accent-glass)' : 'rgba(255,255,255,0.03)'};cursor:pointer;overflow:visible;" onclick="selectRouteStation('${stn.station_code}')">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;">
+            <span class="font-mono text-xs text-muted" style="flex-shrink:0;min-width:20px;padding-top:2px;">${idx + 1}.</span>
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:5px;">
+                <span class="font-bold text-sm text-primary" style="word-break:break-word;">${escapeHtml(stn.station_name)}</span>
+                <span class="font-mono text-xs text-accent font-bold">(${escapeHtml(stn.station_code)})</span>
+                <span class="badge" style="font-size:9px;padding:2px 6px;background:rgba(255,255,255,0.12);">Day ${stn.day}</span>
+              </div>
+              <p class="text-xs text-muted mt-1" style="line-height:1.35;">
+                ${stn.arrival_time ? `Arr: ${stn.arrival_time}` : 'Starts'} • ${stn.departure_time ? `Dep: ${stn.departure_time}` : 'Ends'} • Halt: ${stn.halt_time || '0m'} • ${stn.distance_km} km
+              </p>
             </div>
-            <p class="text-xs text-muted">
-              ${stn.arrival_time ? `Arr: ${stn.arrival_time}` : 'Starts'} • ${stn.departure_time ? `Dep: ${stn.departure_time}` : 'Ends'} • Halt: ${stn.halt_time || '0m'} • ${stn.distance_km} km
-            </p>
           </div>
-        </div>
-        <div>
-          ${isSelected ? '<span class="badge badge-accent">Selected</span>' : '<button type="button" class="btn btn-glass btn-sm" style="padding:4px 8px;font-size:11px;">Board Here</button>'}
+          <div style="flex-shrink:0;">
+            ${isSelected ? '<span class="badge badge-accent" style="font-size:10px;">Selected</span>' : '<button type="button" class="btn btn-glass btn-sm" style="padding:5px 9px;font-size:11px;white-space:nowrap;">Board</button>'}
+          </div>
         </div>
       </div>
     `;
   }).join('');
+}
+
+/**
+ * Downloads an .ics iCalendar file that opens directly in Samsung Calendar on Android/S24+.
+ */
+function addToSamsungCalendar(trainNum, trainName, stationCode, stationName, boardingDateStr, originDateStr, yyyymmdd) {
+  const uid = `arp-${trainNum}-${yyyymmdd}-${Date.now()}@arpnotifier`;
+  const summary = `IRCTC ARP Opens: Train ${trainNum} (${stationCode})`;
+  const description = `Indian Railways 60-Day ARP booking opens at 8:00 AM IST for Train ${trainNum} (${trainName}). Boarding at ${stationName} (${stationCode}) on ${boardingDateStr}. Origin departs on ${originDateStr}.`;
+
+  const icsContent = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//ARP Notifier//Train Booking Tracker//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTART;TZID=Asia/Kolkata:${yyyymmdd}T080000`,
+    `DTEND;TZID=Asia/Kolkata:${yyyymmdd}T081500`,
+    `SUMMARY:${summary}`,
+    `DESCRIPTION:${description}`,
+    `LOCATION:${stationName} (${stationCode})`,
+    'BEGIN:VALARM',
+    'TRIGGER:-PT10M',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${summary}`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+
+  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `ARP_${trainNum}_${yyyymmdd}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  UI.toast('Calendar file downloaded — tap to open in Samsung Calendar!', 'success');
+}
+
+/**
+ * Launches CRIS RailOne app directly on Android (org.cris.aikyam) with Play Store fallback.
+ */
+function openRailOneApp() {
+  const playStoreUrl = 'https://play.google.com/store/apps/details?id=org.cris.aikyam';
+  const isAndroid = /Android/i.test(navigator.userAgent || '');
+  if (isAndroid) {
+    const intentUrl = `intent://#Intent;package=org.cris.aikyam;S.browser_fallback_url=${encodeURIComponent(playStoreUrl)};end;`;
+    window.location.href = intentUrl;
+  } else {
+    window.open(playStoreUrl, '_blank', 'noopener,noreferrer');
+  }
 }
 
 window.selectRouteStation = function(code) {
@@ -763,6 +821,8 @@ async function saveTrainARPEvent(trainNum, trainName, stationCode, stationName, 
   }
 }
 window.saveTrainARPEvent = saveTrainARPEvent;
+window.addToSamsungCalendar = addToSamsungCalendar;
+window.openRailOneApp = openRailOneApp;
 
 /**
  * Live PNR Status Checker without any external redirects.
@@ -1686,6 +1746,8 @@ window.calculateAndRenderTrainARP = calculateAndRenderTrainARP;
 window.renderTrainFullRoute = renderTrainFullRoute;
 window.selectRouteStation = selectRouteStation;
 window.saveTrainARPEvent = saveTrainARPEvent;
+window.addToSamsungCalendar = addToSamsungCalendar;
+window.openRailOneApp = openRailOneApp;
 window.checkPNR = checkPNR;
 window.setCalendarMode = setCalendarMode;
 window.jumpToSingleMonth = jumpToSingleMonth;

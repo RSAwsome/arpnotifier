@@ -827,6 +827,14 @@
                   <input id="addTicketDateInput" name="date" type="date" required class="input-field font-mono" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
+                  <label class="input-label" for="addTicketTaskSelect">Task *</label>
+                  <select id="addTicketTaskSelect" name="task" required class="input-field" style="padding:8px;font-size:12px;">
+                    <option value="sell">Sell</option>
+                    <option value="self">Self</option>
+                    <option value="others">Others</option>
+                  </select>
+                </div>
+                <div class="input-group">
                   <label class="input-label">Train *</label>
                   <input name="train" type="text" required placeholder="Ltt vsk" class="input-field" style="padding:8px;font-size:12px;" />
                 </div>
@@ -839,12 +847,12 @@
                   <input name="dest" type="text" required placeholder="Ndd" class="input-field" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Price *</label>
-                  <input name="price" type="text" required placeholder="322" class="input-field font-mono" style="padding:8px;font-size:12px;" />
-                </div>
-                <div class="input-group">
                   <label class="input-label">Name *</label>
                   <input name="name" type="text" required placeholder="Ramsai" class="input-field" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Price *</label>
+                  <input name="price" type="text" required placeholder="322" class="input-field font-mono" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
                   <label class="input-label">Age *</label>
@@ -877,6 +885,15 @@
               <div class="input-group">
                 <label class="input-label" for="filterSearch">Search</label>
                 <input id="filterSearch" type="text" placeholder="Train, TrNo, seat..." class="input-field" style="padding:8px;font-size:12px;" />
+              </div>
+              <div class="input-group">
+                <label class="input-label" for="filterTask">Task</label>
+                <select id="filterTask" class="input-field" style="padding:8px;font-size:12px;">
+                  <option value="all">All Tasks</option>
+                  <option value="sell">Sell</option>
+                  <option value="self">Self</option>
+                  <option value="others">Others</option>
+                </select>
               </div>
               <div class="input-group">
                 <label class="input-label" for="filterFromDate">From Date</label>
@@ -915,10 +932,11 @@
                 <select id="sortSelect" class="input-field" style="width:auto;padding:6px 10px;font-size:12px;">
                   <option value="date:asc">Date — Earliest First</option>
                   <option value="date:desc">Date — Latest First</option>
+                  <option value="task:asc">Task (Sell / Self / Others)</option>
+                  <option value="name:asc">Passenger (A → Z)</option>
                   <option value="price:asc">Price — Low to High</option>
                   <option value="price:desc">Price — High to Low</option>
                   <option value="train:asc">Train (A → Z)</option>
-                  <option value="name:asc">Passenger (A → Z)</option>
                   <option value="src:asc">Source (A → Z)</option>
                   <option value="dest:asc">Destination (A → Z)</option>
                   <option value="coach:asc">Coach (A → Z)</option>
@@ -951,11 +969,12 @@
               <thead>
                 <tr>
                   <th data-sort="date">Date <span class="sort-ind">↑</span></th>
+                  <th data-sort="task">Task <span class="sort-ind"></span></th>
                   <th data-sort="train">Train <span class="sort-ind"></span></th>
                   <th data-sort="src">Src <span class="sort-ind"></span></th>
                   <th data-sort="dest">Dest <span class="sort-ind"></span></th>
-                  <th data-sort="price">Price <span class="sort-ind"></span></th>
                   <th data-sort="name">Name <span class="sort-ind"></span></th>
+                  <th data-sort="price">Price <span class="sort-ind"></span></th>
                   <th data-sort="age">Age <span class="sort-ind"></span></th>
                   <th data-sort="coach">Coach <span class="sort-ind"></span></th>
                   <th data-sort="seat">Seat <span class="sort-ind"></span></th>
@@ -1162,14 +1181,14 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=2.5.0"></script>
-<script src="js/festivals.js?v=2.5.0"></script>
-<script src="js/firebase-config.js?v=2.5.0"></script>
-<script src="js/train-api.js?v=2.5.0"></script>
-<script src="js/events-manager.js?v=2.5.0"></script>
-<script src="js/ui-components.js?v=2.5.0"></script>
-<script src="js/app.js?v=2.5.0"></script>
-<script src="js/ticket-studio.js?v=2.5.0"></script>
+<script src="js/arp-calculator.js?v=2.6.0"></script>
+<script src="js/festivals.js?v=2.6.0"></script>
+<script src="js/firebase-config.js?v=2.6.0"></script>
+<script src="js/train-api.js?v=2.6.0"></script>
+<script src="js/events-manager.js?v=2.6.0"></script>
+<script src="js/ui-components.js?v=2.6.0"></script>
+<script src="js/app.js?v=2.6.0"></script>
+<script src="js/ticket-studio.js?v=2.6.0"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──
