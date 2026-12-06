@@ -583,6 +583,394 @@
       </div>
     </div>
 
+    <!-- ─── TAB 4: TICKET TEMPLATE EDITOR (STANDALONE) ─── -->
+    <div id="tab-template" class="tab-panel" role="tabpanel">
+      <div class="tas-shell stack stack-lg">
+        <div class="hero-card" style="padding:16px 18px;">
+          <div class="hero-content">
+            <div class="row row-between mb-1">
+              <span class="text-xs font-semibold uppercase tracking-wide" style="opacity:0.8;">📝 Ticket Template Studio</span>
+              <span class="badge" style="background:rgba(255,255,255,0.2);color:white;font-size:10px;">STANDALONE</span>
+            </div>
+            <p class="text-xl font-black tracking-tight">Ticket Alert Formatter</p>
+            <p class="text-xs mt-1" style="opacity:0.85;">Edit headline, cause, train details &amp; disclaimer, then copy or share formatted alert</p>
+          </div>
+        </div>
+
+        <div class="tas-split">
+          <!-- Left Form Column -->
+          <div class="stack stack-md">
+            <!-- Section 1: Alert Headline & Cause -->
+            <div class="glass-card">
+              <div class="card-content stack stack-sm">
+                <div class="row row-between">
+                  <div class="section-pill mb-0">🚨 1. Headline &amp; Cause (First 2 Lines)</div>
+                  <span class="text-xs text-muted">Tap chips</span>
+                </div>
+
+                <div class="input-group">
+                  <div class="row row-between mb-1" style="flex-wrap:wrap;gap:6px;">
+                    <label class="input-label mb-0" for="genLine1">Line 1 — Alert Headline</label>
+                    <div class="tas-emoji-row" data-emoji-target="genLine1">
+                      <button type="button" class="tas-emoji-chip" data-emoji="🚨">🚨</button>
+                      <button type="button" class="tas-emoji-chip" data-emoji="⚡">⚡</button>
+                      <button type="button" class="tas-emoji-chip" data-emoji="🔥">🔥</button>
+                      <button type="button" class="tas-emoji-chip" data-emoji="📢">📢</button>
+                      <button type="button" class="tas-emoji-chip" data-emoji="🎫">🎫</button>
+                    </div>
+                  </div>
+                  <input id="genLine1" type="text" class="input-field" placeholder="🚨FRIDAY SLEEPER TICKET ALERT🚨" />
+                </div>
+
+                <div class="input-group">
+                  <div class="row row-between mb-1" style="flex-wrap:wrap;gap:6px;">
+                    <label class="input-label mb-0" for="genLine2">Line 2 — Occasion / Cause</label>
+                    <div class="tas-emoji-row" data-emoji-target="genLine2">
+                      <button type="button" class="tas-emoji-chip" data-emoji="🚆">🚆</button>
+                      <button type="button" class="tas-emoji-chip" data-emoji="🎄">🎄</button>
+                      <button type="button" class="tas-emoji-chip" data-emoji="🎫">🎫</button>
+                      <button type="button" class="tas-emoji-chip" data-emoji="🎉">🎉</button>
+                      <button type="button" class="tas-emoji-chip" data-emoji="🪔">🪔</button>
+                    </div>
+                  </div>
+                  <input id="genLine2" type="text" class="input-field" placeholder="🚆 PRE CHRISTMAS 🎄TRAIN TICKET🎫" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 2: Train & Journey Details -->
+            <div class="glass-card">
+              <div class="card-content stack stack-sm">
+                <div class="section-pill mb-0">🚆 2. Train &amp; Journey Details</div>
+
+                <div class="grid-2">
+                  <div class="input-group">
+                    <div class="row row-between mb-1" style="gap:4px;">
+                      <label class="input-label mb-0" for="genTrain">Train</label>
+                      <div class="tas-emoji-row" data-emoji-target="genTrain">
+                        <button type="button" class="tas-emoji-chip" data-emoji="🔥">🔥</button>
+                        <button type="button" class="tas-emoji-chip" data-emoji="➡️">➡️</button>
+                      </div>
+                    </div>
+                    <input id="genTrain" type="text" class="input-field" placeholder="LTT Visakapatnam🔥 Express (CHZ➡️NDD)" />
+                  </div>
+                  <div class="input-group">
+                    <label class="input-label" for="genTrainNumber">Train Number</label>
+                    <input id="genTrainNumber" type="text" class="input-field font-mono" placeholder="18520" />
+                  </div>
+                </div>
+
+                <div class="grid-2">
+                  <div class="input-group">
+                    <div class="row row-between mb-1">
+                      <label class="input-label mb-0" for="genDate">Date of Journey</label>
+                      <label style="position:relative;cursor:pointer;font-size:11px;font-weight:700;color:var(--accent);">
+                        <span>📅 Pick</span>
+                        <input id="genDatePicker" type="date" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;" />
+                      </label>
+                    </div>
+                    <input id="genDate" type="text" class="input-field" placeholder="18 December 2026" />
+                  </div>
+                  <div class="input-group">
+                    <label class="input-label" for="genTime">Time</label>
+                    <input id="genTime" type="text" class="input-field" placeholder="9:00pm in Charlapalli" />
+                  </div>
+                </div>
+
+                <div class="input-group">
+                  <label class="input-label" for="genRoute">Route</label>
+                  <input id="genRoute" type="text" class="input-field" placeholder="Charlapalli to Nidadavolu" />
+                </div>
+
+                <div class="grid-2">
+                  <div class="input-group">
+                    <div class="row row-between mb-1" style="gap:4px;">
+                      <label class="input-label mb-0" for="genPassenger">Passenger Details</label>
+                      <div class="tas-emoji-row" data-emoji-target="genPassenger">
+                        <button type="button" class="tas-emoji-chip" data-emoji="👨‍✈️">👨‍✈️</button>
+                        <button type="button" class="tas-emoji-chip" data-emoji="👩">👩</button>
+                      </div>
+                    </div>
+                    <input id="genPassenger" type="text" class="input-field" placeholder="Male, Age 22 👨‍✈️" />
+                  </div>
+                  <div class="input-group">
+                    <div class="row row-between mb-1" style="gap:4px;">
+                      <label class="input-label mb-0" for="genSeat">Seat / Berth</label>
+                      <div class="tas-emoji-row" data-emoji-target="genSeat">
+                        <button type="button" class="tas-emoji-chip" data-emoji="✅️">✅️</button>
+                        <button type="button" class="tas-emoji-chip" data-emoji="⏳">⏳</button>
+                      </div>
+                    </div>
+                    <input id="genSeat" type="text" class="input-field" placeholder="SL(Confirmed)✅️" />
+                  </div>
+                </div>
+
+                <div class="grid-2">
+                  <div class="input-group">
+                    <label class="input-label" for="genPrice">Price</label>
+                    <input id="genPrice" type="text" class="input-field" placeholder="380(Normal Tckt price)" />
+                  </div>
+                  <div class="input-group">
+                    <label class="input-label" for="genWhatsapp">Whatsapp Number</label>
+                    <input id="genWhatsapp" type="text" class="input-field" placeholder="9989203868 (only Msg)" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 3: Disclaimer & Bullets -->
+            <div class="glass-card">
+              <div class="card-content stack stack-sm">
+                <div class="row row-between">
+                  <div class="section-pill mb-0">❤️‍🔥 3. Disclaimer &amp; Bullets</div>
+                  <button id="btnGenAddBullet" type="button" class="btn btn-primary btn-sm">+ Add Bullet</button>
+                </div>
+
+                <div class="input-group">
+                  <div class="row row-between mb-1" style="gap:4px;">
+                    <label class="input-label mb-0" for="genDisclaimerTitle">Disclaimer Heading</label>
+                    <div class="tas-emoji-row" data-emoji-target="genDisclaimerTitle">
+                      <button type="button" class="tas-emoji-chip" data-emoji="❤️‍🔥">❤️‍🔥</button>
+                      <button type="button" class="tas-emoji-chip" data-emoji="⚠️">⚠️</button>
+                    </div>
+                  </div>
+                  <input id="genDisclaimerTitle" type="text" class="input-field" placeholder="Disclaimer❤️‍🔥:" />
+                </div>
+
+                <div id="genBulletsList" class="stack stack-sm"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Live Preview Column -->
+          <div class="tas-sticky-preview">
+            <div class="glass-card" style="overflow:hidden;padding:0;">
+              <div class="row row-between" style="padding:12px 14px;border-bottom:1px solid var(--glass-border);">
+                <div class="row row-gap-sm" style="align-items:center;">
+                  <div class="pulse-dot"></div>
+                  <span class="text-xs font-bold uppercase tracking-wide">Live Preview</span>
+                </div>
+                <div class="chips-row" style="padding-bottom:0;gap:6px;">
+                  <button id="btnPreviewBubble" type="button" class="chip selected" style="padding:4px 10px;font-size:11px;">WhatsApp</button>
+                  <button id="btnPreviewRaw" type="button" class="chip" style="padding:4px 10px;font-size:11px;">Raw Text</button>
+                </div>
+              </div>
+
+              <div id="previewBubbleWrapper" class="tas-wa-bg">
+                <div class="tas-wa-bubble">
+                  <pre id="previewBubbleText" class="tas-wa-pre"></pre>
+                  <div style="margin-top:6px;text-align:right;font-size:11px;opacity:0.75;">
+                    <span id="previewTimeStamp">15:19</span> ✓✓
+                  </div>
+                </div>
+              </div>
+
+              <div id="previewRawWrapper" class="hidden" style="padding:14px;">
+                <textarea id="previewRawTextarea" class="tas-raw-textarea" readonly></textarea>
+              </div>
+
+              <div class="stack stack-sm" style="padding:14px;border-top:1px solid var(--glass-border);">
+                <div class="row row-between" style="flex-wrap:wrap;gap:6px;">
+                  <div class="row row-gap-xs" style="flex-wrap:wrap;">
+                    <button id="btnSaveDraft" type="button" class="btn btn-glass btn-sm">💾 Save Draft</button>
+                    <button id="btnLoadDraft" type="button" class="btn btn-glass btn-sm">📂 Load Draft</button>
+                    <button id="btnResetGen" type="button" class="btn btn-glass btn-sm">↺ Reset Default</button>
+                  </div>
+                  <span id="genCharInfo" class="font-mono text-xs text-muted">0 chars</span>
+                </div>
+
+                <div class="grid-2">
+                  <button id="btnCopyFormatted" type="button" class="btn btn-primary btn-sm w-full">
+                    <span>📋 Copy Formatted Text</span>
+                  </button>
+                  <button id="btnShareWhatsApp" type="button" class="btn btn-secondary btn-sm w-full" style="background:rgba(37,211,102,0.18);border-color:rgba(37,211,102,0.45);color:#34d399;">
+                    <span>💬 Share WhatsApp</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── TAB 5: SLEEPER TICKET TRACKER (STANDALONE) ─── -->
+    <div id="tab-tickets" class="tab-panel" role="tabpanel">
+      <div class="tas-shell stack stack-md">
+        <!-- Top Controls Card -->
+        <div class="glass-card">
+          <div class="card-content stack stack-md">
+            <div class="row row-between" style="flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--glass-border);padding-bottom:12px;">
+              <div>
+                <div class="row row-gap-sm" style="align-items:center;">
+                  <h2 class="text-lg font-black">🗂️ Ticket Tracker</h2>
+                  <span class="badge badge-accent" id="ticketCountBadge" style="font-size:10px;">8 Tickets</span>
+                </div>
+                <p class="text-xs text-muted mt-1">Tap any cell to edit • Sorted by Journey Date • Auto-saves locally</p>
+              </div>
+              <div class="row row-gap-xs" style="flex-wrap:wrap;">
+                <button id="btnToggleAddForm" type="button" class="btn btn-primary btn-sm">+ Add Ticket</button>
+                <button id="btnRemovePastTickets" type="button" class="btn btn-glass btn-sm" style="color:#fbbf24;">🧹 Remove Past</button>
+                <button id="btnResetSampleRows" type="button" class="btn btn-glass btn-sm">↺ Sample</button>
+              </div>
+            </div>
+
+            <!-- Collapsible Quick-Add Form -->
+            <form id="quickAddTicketForm" class="hidden" style="padding:12px;border-radius:12px;background:var(--input-bg);border:1px solid var(--accent-dim);">
+              <div class="row row-between mb-2">
+                <span class="text-xs font-bold uppercase text-accent">Add New Ticket Entry</span>
+                <button type="button" id="btnCancelAddForm" class="text-xs text-muted" style="background:none;border:none;cursor:pointer;">✕ Close</button>
+              </div>
+              <div class="tas-add-grid">
+                <div class="input-group">
+                  <label class="input-label" for="addTicketDateInput">Date *</label>
+                  <input id="addTicketDateInput" name="date" type="date" required class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Train *</label>
+                  <input name="train" type="text" required placeholder="Ltt vsk" class="input-field" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Src *</label>
+                  <input name="src" type="text" required placeholder="Chz" class="input-field" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Dest *</label>
+                  <input name="dest" type="text" required placeholder="Ndd" class="input-field" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Price *</label>
+                  <input name="price" type="text" required placeholder="322" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Name *</label>
+                  <input name="name" type="text" required placeholder="Ramsai" class="input-field" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Age *</label>
+                  <input name="age" type="text" required placeholder="22" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Coach *</label>
+                  <input name="coach" type="text" required placeholder="S2 or RLWL" class="input-field" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Seat *</label>
+                  <input name="seat" type="text" required placeholder="2" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Type</label>
+                  <input name="type" type="text" placeholder="Mb/Su/Ub/-" class="input-field" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
+                  <label class="input-label">TrNo</label>
+                  <input name="trNo" type="text" placeholder="18520" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group" style="justify-content:flex-end;">
+                  <button type="submit" class="btn btn-primary btn-sm w-full" style="height:35px;">Save Ticket</button>
+                </div>
+              </div>
+            </form>
+
+            <!-- Filters Row -->
+            <div class="tas-filter-grid">
+              <div class="input-group">
+                <label class="input-label" for="filterSearch">Search</label>
+                <input id="filterSearch" type="text" placeholder="Train, TrNo, seat..." class="input-field" style="padding:8px;font-size:12px;" />
+              </div>
+              <div class="input-group">
+                <label class="input-label" for="filterFromDate">From Date</label>
+                <input id="filterFromDate" type="date" class="input-field font-mono" style="padding:7px;font-size:11px;" />
+              </div>
+              <div class="input-group">
+                <label class="input-label" for="filterToDate">To Date</label>
+                <input id="filterToDate" type="date" class="input-field font-mono" style="padding:7px;font-size:11px;" />
+              </div>
+              <div class="input-group">
+                <label class="input-label" for="filterStatus">Status</label>
+                <select id="filterStatus" class="input-field" style="padding:8px;font-size:12px;">
+                  <option value="all">All</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="waitlist">Waitlist</option>
+                </select>
+              </div>
+              <div class="input-group">
+                <label class="input-label" for="filterName">Passenger</label>
+                <select id="filterName" class="input-field" style="padding:8px;font-size:12px;">
+                  <option value="all">All</option>
+                </select>
+              </div>
+              <div class="input-group">
+                <label class="input-label" for="filterRoute">Station / Route</label>
+                <select id="filterRoute" class="input-field" style="padding:8px;font-size:12px;">
+                  <option value="all">All Routes</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Sort & Cutoff Date Cleanup -->
+            <div class="row row-between" style="flex-wrap:wrap;gap:10px;border-top:1px solid var(--glass-border);padding-top:10px;">
+              <div class="row row-gap-xs" style="align-items:center;flex-wrap:wrap;">
+                <label for="sortSelect" class="text-xs text-muted font-semibold">Sort:</label>
+                <select id="sortSelect" class="input-field" style="width:auto;padding:6px 10px;font-size:12px;">
+                  <option value="date:asc">Date — Earliest First</option>
+                  <option value="date:desc">Date — Latest First</option>
+                  <option value="price:asc">Price — Low to High</option>
+                  <option value="price:desc">Price — High to Low</option>
+                  <option value="train:asc">Train (A → Z)</option>
+                  <option value="name:asc">Passenger (A → Z)</option>
+                  <option value="src:asc">Source (A → Z)</option>
+                  <option value="dest:asc">Destination (A → Z)</option>
+                  <option value="coach:asc">Coach (A → Z)</option>
+                  <option value="trNo:asc">Train No (Asc)</option>
+                </select>
+              </div>
+              <div class="row row-gap-xs" style="align-items:center;flex-wrap:wrap;">
+                <label for="cutoffDateInput" class="text-xs text-muted font-semibold">Older Than:</label>
+                <input id="cutoffDateInput" type="date" value="2026-12-18" class="input-field font-mono" style="width:auto;padding:6px 8px;font-size:11px;" />
+                <button id="btnDeleteBeforeDate" type="button" class="btn btn-sm" style="background:rgba(239,68,68,0.2);border:1px solid rgba(239,68,68,0.45);color:#f87171;">Delete Before</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Editable Data Table Card -->
+        <div class="glass-card" style="padding:0;overflow:hidden;">
+          <div class="row row-between" style="padding:10px 14px;border-bottom:1px solid var(--glass-border);flex-wrap:wrap;gap:6px;">
+            <span class="text-xs text-muted">
+              Showing <strong id="visibleRowCount" class="text-accent">8</strong> of <strong id="totalRowCount">8</strong> tickets
+            </span>
+            <div class="row row-gap-sm" style="align-items:center;">
+              <span class="text-xs text-muted">Sorted: <strong id="currentSortLabel" class="text-primary">Date (Earliest First)</strong></span>
+              <button id="btnClearFilters" type="button" class="text-xs text-accent font-semibold" style="background:none;border:none;cursor:pointer;">Reset Filters</button>
+            </div>
+          </div>
+
+          <div class="tas-table-wrap">
+            <table class="tas-table">
+              <thead>
+                <tr>
+                  <th data-sort="date">Date <span class="sort-ind">↑</span></th>
+                  <th data-sort="train">Train <span class="sort-ind"></span></th>
+                  <th data-sort="src">Src <span class="sort-ind"></span></th>
+                  <th data-sort="dest">Dest <span class="sort-ind"></span></th>
+                  <th data-sort="price">Price <span class="sort-ind"></span></th>
+                  <th data-sort="name">Name <span class="sort-ind"></span></th>
+                  <th data-sort="age">Age <span class="sort-ind"></span></th>
+                  <th data-sort="coach">Coach <span class="sort-ind"></span></th>
+                  <th data-sort="seat">Seat <span class="sort-ind"></span></th>
+                  <th data-sort="type">Type <span class="sort-ind"></span></th>
+                  <th data-sort="trNo">TrNo <span class="sort-ind"></span></th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ticketsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </main>
 
   <!-- ═══ BOTTOM NAV BAR ═══ -->
@@ -602,6 +990,16 @@
         <div class="nav-pill"></div>
         <span class="nav-icon">📅</span>
         <span class="nav-label">Calendar</span>
+      </button>
+      <button class="nav-item" data-tab="template" aria-label="Template" role="tab">
+        <div class="nav-pill"></div>
+        <span class="nav-icon">📝</span>
+        <span class="nav-label">Template</span>
+      </button>
+      <button class="nav-item" data-tab="tickets" aria-label="Tickets" role="tab">
+        <div class="nav-pill"></div>
+        <span class="nav-icon">🗂️</span>
+        <span class="nav-label">Tickets</span>
       </button>
     </div>
   </nav>
@@ -764,13 +1162,14 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=2.4.0"></script>
-<script src="js/festivals.js?v=2.4.0"></script>
-<script src="js/firebase-config.js?v=2.4.0"></script>
-<script src="js/train-api.js?v=2.4.0"></script>
-<script src="js/events-manager.js?v=2.4.0"></script>
-<script src="js/ui-components.js?v=2.4.0"></script>
-<script src="js/app.js?v=2.4.0"></script>
+<script src="js/arp-calculator.js?v=2.5.0"></script>
+<script src="js/festivals.js?v=2.5.0"></script>
+<script src="js/firebase-config.js?v=2.5.0"></script>
+<script src="js/train-api.js?v=2.5.0"></script>
+<script src="js/events-manager.js?v=2.5.0"></script>
+<script src="js/ui-components.js?v=2.5.0"></script>
+<script src="js/app.js?v=2.5.0"></script>
+<script src="js/ticket-studio.js?v=2.5.0"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

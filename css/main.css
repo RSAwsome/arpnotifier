@@ -1121,3 +1121,257 @@ select.input-field {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── 5-Tab Bottom Nav Mobile Fit (Samsung S24+ / 360px-480px) ── */
+@media screen and (max-width: 480px) {
+  .nav-item {
+    padding: 4px 2px;
+    gap: 2px;
+  }
+  .nav-icon { font-size: 19px; }
+  .nav-label { font-size: 9.5px; letter-spacing: 0; }
+}
+
+/* ── Ticket Template Studio & Tracker (Standalone Tabs 4 & 5) ── */
+.tas-shell {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.tas-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media screen and (min-width: 960px) {
+  .tas-split {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 20px;
+  }
+  .tas-sticky-preview {
+    position: sticky;
+    top: calc(var(--navbar-height) + 14px);
+  }
+}
+
+.tas-emoji-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tas-emoji-chip {
+  padding: 2px 7px;
+  font-size: 13px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.tas-emoji-chip:hover {
+  background: var(--accent-glass);
+  transform: scale(1.06);
+}
+
+.tas-bullet-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--input-bg);
+  border: 1px solid var(--glass-border);
+}
+
+.tas-bullet-row textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  resize: vertical;
+  outline: none;
+}
+
+.tas-wa-bg {
+  padding: 16px;
+  background-color: #0b141a;
+  background-image: radial-gradient(#1f2c33 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
+}
+
+[data-theme="light"] .tas-wa-bg {
+  background-color: #efeae2;
+  background-image: radial-gradient(#d1c9bc 0.75px, transparent 0.75px);
+}
+
+.tas-wa-bubble {
+  border-radius: 14px;
+  border-top-left-radius: 4px;
+  padding: 14px;
+  background: #005c4b;
+  color: #e9edef;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+[data-theme="light"] .tas-wa-bubble {
+  background: #dcf8c6;
+  color: #111827;
+}
+
+.tas-wa-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-primary);
+  font-size: 13px;
+  line-height: 1.46;
+  margin: 0;
+  user-select: all;
+}
+
+.tas-raw-textarea {
+  width: 100%;
+  min-height: 320px;
+  border-radius: 12px;
+  padding: 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--glass-border);
+  outline: none;
+}
+
+.tas-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media screen and (min-width: 768px) {
+  .tas-filter-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+.tas-add-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media screen and (min-width: 768px) {
+  .tas-add-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  .tas-add-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.tas-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tas-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 860px;
+  text-align: left;
+  font-size: 12px;
+}
+
+.tas-table th {
+  padding: 10px 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--glass-border);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.tas-table th:hover {
+  color: var(--accent);
+}
+
+.tas-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--glass-border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.tas-table tbody tr:hover {
+  background: var(--glass-hover);
+}
+
+.tas-date-input {
+  padding: 4px 6px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  width: 122px;
+}
+
+.tas-date-input.past {
+  border-color: rgba(248, 113, 113, 0.65);
+}
+
+.tas-editable {
+  display: inline-block;
+  min-width: 32px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--text-primary);
+  outline: none;
+  cursor: text;
+  transition: background 0.15s ease;
+}
+
+.tas-editable:hover {
+  background: var(--accent-glass);
+}
+
+.tas-editable:focus {
+  background: var(--input-focus-bg);
+  box-shadow: 0 0 0 2px var(--accent-dim);
+}
+
+.tas-coach-cnf {
+  background: rgba(52, 211, 153, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  font-weight: 700;
+}
+
+.tas-coach-wl {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  font-weight: 700;
+}
