@@ -1417,3 +1417,34 @@ select.input-field {
   border: 1px solid var(--accent-dim);
   outline: none;
 }
+
+.tas-pnr-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--glass-border);
+}
+
+.tas-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: none;
+  background: var(--accent-glass);
+  color: var(--accent);
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.tas-copy-btn:hover {
+  background: var(--accent-dim);
+  transform: scale(1.06);
+}

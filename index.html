@@ -874,6 +874,10 @@
                   <label class="input-label">TrNo</label>
                   <input name="trNo" type="text" placeholder="18520" class="input-field font-mono" style="padding:8px;font-size:12px;" />
                 </div>
+                <div class="input-group">
+                  <label class="input-label">PNR</label>
+                  <input name="pnr" type="tel" maxlength="10" placeholder="10-digit PNR" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                </div>
                 <div class="input-group" style="justify-content:flex-end;">
                   <button type="submit" class="btn btn-primary btn-sm w-full" style="height:35px;">Save Ticket</button>
                 </div>
@@ -941,6 +945,7 @@
                   <option value="dest:asc">Destination (A → Z)</option>
                   <option value="coach:asc">Coach (A → Z)</option>
                   <option value="trNo:asc">Train No (Asc)</option>
+                  <option value="pnr:asc">PNR (Asc)</option>
                 </select>
               </div>
               <div class="row row-gap-xs" style="align-items:center;flex-wrap:wrap;">
@@ -980,6 +985,7 @@
                   <th data-sort="seat">Seat <span class="sort-ind"></span></th>
                   <th data-sort="type">Type <span class="sort-ind"></span></th>
                   <th data-sort="trNo">TrNo <span class="sort-ind"></span></th>
+                  <th data-sort="pnr">PNR <span class="sort-ind"></span></th>
                   <th style="text-align:right;">Actions</th>
                 </tr>
               </thead>
@@ -1181,14 +1187,14 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=2.6.0"></script>
-<script src="js/festivals.js?v=2.6.0"></script>
-<script src="js/firebase-config.js?v=2.6.0"></script>
-<script src="js/train-api.js?v=2.6.0"></script>
-<script src="js/events-manager.js?v=2.6.0"></script>
-<script src="js/ui-components.js?v=2.6.0"></script>
-<script src="js/app.js?v=2.6.0"></script>
-<script src="js/ticket-studio.js?v=2.6.0"></script>
+<script src="js/arp-calculator.js?v=2.7.0"></script>
+<script src="js/festivals.js?v=2.7.0"></script>
+<script src="js/firebase-config.js?v=2.7.0"></script>
+<script src="js/train-api.js?v=2.7.0"></script>
+<script src="js/events-manager.js?v=2.7.0"></script>
+<script src="js/ui-components.js?v=2.7.0"></script>
+<script src="js/app.js?v=2.7.0"></script>
+<script src="js/ticket-studio.js?v=2.7.0"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

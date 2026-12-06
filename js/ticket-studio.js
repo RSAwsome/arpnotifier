@@ -30,14 +30,14 @@
   };
 
   const SAMPLE_TICKETS = [
-    { id: 't1', date: '2026-12-17', task: 'sell', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'RLWL', seat: '13', type: '-', trNo: '18520' },
-    { id: 't2', date: '2026-12-18', task: 'sell', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'S2', seat: '2', type: 'Mb', trNo: '18520' },
-    { id: 't3', date: '2026-12-18', task: 'others', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Surya', price: '322', age: '22', coach: 'S4', seat: '40', type: 'Su', trNo: '18520' },
-    { id: 't8', date: '2027-01-03', task: 'self', train: 'Akpchz', src: 'ndd', dest: 'chz', name: 'Ramsai', price: '307', age: '22', coach: 'S10', seat: '8', type: 'Su', trNo: '17233' },
-    { id: 't4', date: '2027-01-19', task: 'sell', train: 'Gdvri', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '347', age: '22', coach: 'Glwl', seat: '188', type: '-', trNo: '12727' },
-    { id: 't5', date: '2027-01-19', task: 'sell', train: 'vska', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '307', age: '22', coach: 'Rlwl', seat: '5', type: '-', trNo: '12703' },
-    { id: 't6', date: '2027-01-22', task: 'self', train: 'Nydri', src: 'Sc', dest: 'tpty', name: 'Ramsai', price: '442', age: '22', coach: 'S6', seat: '6', type: 'Ub', trNo: '12734' },
-    { id: 't7', date: '2027-01-22', task: 'others', train: 'cct', src: 'ndd', dest: 'Tpty', name: 'Ramsai', price: '342', age: '22', coach: 'S6', seat: '40', type: 'Su', trNo: '17250' }
+    { id: 't1', date: '2026-12-17', task: 'sell', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'RLWL', seat: '13', type: '-', trNo: '18520', pnr: '4123456781' },
+    { id: 't2', date: '2026-12-18', task: 'sell', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'S2', seat: '2', type: 'Mb', trNo: '18520', pnr: '4123456782' },
+    { id: 't3', date: '2026-12-18', task: 'others', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Surya', price: '322', age: '22', coach: 'S4', seat: '40', type: 'Su', trNo: '18520', pnr: '4123456783' },
+    { id: 't8', date: '2027-01-03', task: 'self', train: 'Akpchz', src: 'ndd', dest: 'chz', name: 'Ramsai', price: '307', age: '22', coach: 'S10', seat: '8', type: 'Su', trNo: '17233', pnr: '4123456784' },
+    { id: 't4', date: '2027-01-19', task: 'sell', train: 'Gdvri', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '347', age: '22', coach: 'Glwl', seat: '188', type: '-', trNo: '12727', pnr: '4123456785' },
+    { id: 't5', date: '2027-01-19', task: 'sell', train: 'vska', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '307', age: '22', coach: 'Rlwl', seat: '5', type: '-', trNo: '12703', pnr: '4123456786' },
+    { id: 't6', date: '2027-01-22', task: 'self', train: 'Nydri', src: 'Sc', dest: 'tpty', name: 'Ramsai', price: '442', age: '22', coach: 'S6', seat: '6', type: 'Ub', trNo: '12734', pnr: '4123456787' },
+    { id: 't7', date: '2027-01-22', task: 'others', train: 'cct', src: 'ndd', dest: 'Tpty', name: 'Ramsai', price: '342', age: '22', coach: 'S6', seat: '40', type: 'Su', trNo: '17250', pnr: '4123456788' }
   ];
 
   const FULL_MONTH_NAMES = [
@@ -306,7 +306,7 @@
       const tTask = normalizeTask(t.task);
       if (q) {
         const humanSub = formatISOToHumanSublabel(t.date);
-        const hay = [t.date, tTask, humanSub, t.train, t.src, t.dest, t.name, t.price, t.age, t.coach, t.seat, t.type, t.trNo]
+        const hay = [t.date, tTask, humanSub, t.train, t.src, t.dest, t.name, t.price, t.age, t.coach, t.seat, t.type, t.trNo, t.pnr]
           .join(' ')
           .toLowerCase();
         if (!hay.includes(q)) return false;
@@ -391,7 +391,8 @@
       coach: `Coach (${sortState.dir.toUpperCase()})`,
       seat: `Seat (${sortState.dir.toUpperCase()})`,
       type: `Type (${sortState.dir.toUpperCase()})`,
-      trNo: `TrNo (${sortState.dir.toUpperCase()})`
+      trNo: `TrNo (${sortState.dir.toUpperCase()})`,
+      pnr: `PNR (${sortState.dir.toUpperCase()})`
     };
     const sortLbl = document.getElementById('currentSortLabel');
     if (sortLbl) sortLbl.textContent = colDisplayNames[sortState.key] || comboVal;
@@ -399,7 +400,7 @@
     if (rows.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="13" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
+          <td colspan="14" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
             No tickets match your current filters. Tap <strong>Reset Filters</strong> or <strong>+ Add Ticket</strong>.
           </td>
         </tr>`;
@@ -449,11 +450,22 @@
           </td>`;
       }).join('');
 
+      const pnrCell = `
+        <td>
+          <div class="tas-pnr-box">
+            <span contenteditable="true" spellcheck="false" data-id="${escapeHtml(ticket.id)}" data-col="pnr"
+              class="editable-cell tas-editable font-mono" style="min-width:82px;padding:2px 4px;font-size:11px;">${escapeHtml(ticket.pnr || '')}</span>
+            <button type="button" data-action="copy-pnr" data-id="${escapeHtml(ticket.id)}"
+              class="tas-copy-btn" title="Copy PNR">📋</button>
+          </div>
+        </td>`;
+
       return `
         <tr>
           ${dateCell}
           ${taskCell}
           ${otherCells}
+          ${pnrCell}
           <td style="text-align:right;">
             <div class="row row-gap-xs" style="justify-content:flex-end;">
               <button type="button" data-action="use-alert" data-id="${escapeHtml(ticket.id)}"
@@ -654,7 +666,8 @@
         coach: (fd.get('coach') || '').toString().trim(),
         seat: (fd.get('seat') || '').toString().trim(),
         type: (fd.get('type') || '-').toString().trim() || '-',
-        trNo: (fd.get('trNo') || '').toString().trim()
+        trNo: (fd.get('trNo') || '').toString().trim(),
+        pnr: (fd.get('pnr') || '').toString().trim()
       };
       tickets.unshift(newTicket);
       saveTicketsToStorage();
@@ -742,6 +755,14 @@
         `;
         btn.replaceWith(sel);
         sel.focus();
+      } else if (action === 'copy-pnr') {
+        const ticket = tickets.find(t => t.id === id);
+        const pnrVal = (ticket?.pnr || '').trim();
+        if (!pnrVal) {
+          notify('PNR is empty — tap the cell to enter one', 'warning');
+          return;
+        }
+        copyTextToClipboard(pnrVal);
       } else if (action === 'use-alert') {
         useTicketInGenerator(id);
       } else if (action === 'delete-row') {
@@ -859,7 +880,11 @@
       if (savedTickets) {
         const parsed = JSON.parse(savedTickets);
         tickets = Array.isArray(parsed)
-          ? parsed.map(t => ({ ...t, task: normalizeTask(t.task) }))
+          ? parsed.map((t, idx) => ({
+              ...t,
+              task: normalizeTask(t.task),
+              pnr: (t.pnr && String(t.pnr).trim()) ? String(t.pnr).trim() : `412345${String(6781 + idx).padStart(4, '0')}`
+            }))
           : structuredClone(SAMPLE_TICKETS);
       } else {
         tickets = structuredClone(SAMPLE_TICKETS);
