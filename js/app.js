@@ -457,6 +457,8 @@ async function fetchAndDisplayTrainSchedule(trainNumber) {
   renderTrainFullRoute(trainData.stations, selectEl?.value);
   AppState.selectedCoachCode = null;
   AppState.highlightSeatNum = null;
+  AppState.pnrCoachSet = null;
+  AppState.pnrSeatsByCoach = null;
   renderTrainCoachSection();
 
   // Show schedule section and calculate ARP
@@ -880,6 +882,50 @@ async function checkPNR() {
   const chartPrepared = !!p.ChartPrepared;
   const passengers = Array.isArray(p.PassengerStatus) ? p.PassengerStatus : [];
 
+  const parsedPassengers = passengers.map((pass) => {
+    let coach = String(pass.Coach || '').trim().toUpperCase();
+    let seatNum = parseInt(pass.Berth || pass.SeatNumber || '', 10) || null;
+    if (!coach || !seatNum) {
+      const statusText = `${pass.CurrentStatus || ''} ${pass.BookingStatus || ''}`.toUpperCase();
+      const m = statusText.match(/\b([A-Z]{1,3}\d*)\s*[/\-\s]\s*(\d{1,3})\b/);
+      if (m && !/^(WL|RLWL|PQWL|GNWL|TQWL|RAC)$/i.test(m[1])) {
+        if (!coach) coach = m[1];
+        if (!seatNum) seatNum = parseInt(m[2], 10);
+      }
+    }
+    const coachInfo = coach && window.CoachLayout ? window.CoachLayout.classifyCoach(coach) : null;
+    const berthInfo = (coachInfo && seatNum && window.CoachLayout)
+      ? window.CoachLayout.getBerthInfo(coachInfo.type, seatNum)
+      : null;
+    const berthLabel = pass.BerthType || (berthInfo ? `${berthInfo.title} (${berthInfo.short})` : '');
+    return { pass, coach, seatNum, berthLabel };
+  });
+
+  // Sync PNR coach & seat highlights for Coach Position & Top-View Layout
+  const pnrCoachSet = new Set();
+  const pnrSeatsByCoach = {};
+  parsedPassengers.forEach(({ coach, seatNum }) => {
+    if (coach) {
+      pnrCoachSet.add(coach);
+      if (seatNum) {
+        if (!pnrSeatsByCoach[coach]) pnrSeatsByCoach[coach] = [];
+        pnrSeatsByCoach[coach].push(seatNum);
+      }
+    }
+  });
+
+  const firstAssigned = parsedPassengers.find(x => x.coach);
+  AppState.pnrCoachSet = pnrCoachSet.size ? pnrCoachSet : null;
+  AppState.pnrSeatsByCoach = Object.keys(pnrSeatsByCoach).length ? pnrSeatsByCoach : null;
+  if (!AppState.currentTrainSchedule || String(AppState.currentTrainSchedule.train_number) !== String(trainNo)) {
+    AppState.currentTrainSchedule = { train_number: String(trainNo), train_name: trainName, stations: [] };
+  }
+  if (firstAssigned) {
+    AppState.selectedCoachCode = firstAssigned.coach;
+    AppState.highlightSeatNum = firstAssigned.seatNum || null;
+  }
+  renderTrainCoachSection();
+
   resultEl.innerHTML = `
     <div class="glass-card stack stack-sm" style="padding:16px;border-radius:16px;border:1.5px solid var(--accent-dim);">
       <!-- PNR Header -->
@@ -919,9 +965,14 @@ async function checkPNR() {
 
       <!-- Passenger Status Table -->
       <div>
-        <p class="text-xs text-muted uppercase font-bold mb-2">Passenger Berth / Seat Status (${passengers.length || 1})</p>
+        <div class="row row-between mb-2">
+          <p class="text-xs text-muted uppercase font-bold">Passenger Berth / Seat Status (${passengers.length || 1})</p>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="viewPnrCoachLayout('${firstAssigned?.coach || ''}', '${firstAssigned?.seatNum || ''}')">
+            🚆 View Coach & Berth
+          </button>
+        </div>
         <div class="stack stack-xs">
-          ${passengers.length ? passengers.map((pass, i) => `
+          ${parsedPassengers.length ? parsedPassengers.map(({ pass, coach, seatNum, berthLabel }, i) => `
             <div class="glass-card row row-between" style="padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.03);">
               <div>
                 <span class="text-xs font-bold text-primary">Passenger ${pass.Number || (i + 1)}</span>
@@ -931,7 +982,7 @@ async function checkPNR() {
                 <span class="badge ${pass.CurrentStatus?.includes('CNF') || pass.CurrentStatus?.includes('CONFIRM') ? 'badge-success' : 'badge-warning'}">
                   ${pass.CurrentStatus || '—'}
                 </span>
-                ${pass.Coach ? `<p class="text-xs font-mono font-bold text-accent mt-1">${pass.Coach} / ${pass.Berth || '—'} ${pass.BerthType ? `(${pass.BerthType})` : ''}</p>` : ''}
+                ${(coach || seatNum || berthLabel) ? `<p class="text-xs font-mono font-bold text-accent mt-1">${coach || '—'} / ${seatNum || '—'}${berthLabel ? ` • ${escapeHtml(berthLabel)}` : ''}</p>` : ''}
               </div>
             </div>
           `).join('') : `
@@ -1749,11 +1800,22 @@ function setupSettingsModal() {
 function renderTrainCoachSection() {
   const container = document.getElementById('train-coach-section');
   if (!container || !window.CoachLayout || !AppState.currentTrainSchedule) return;
+
+  const pnrSeats = AppState.selectedCoachCode && AppState.pnrSeatsByCoach?.[AppState.selectedCoachCode];
+  const seatsToHighlight = pnrSeats?.length ? pnrSeats : AppState.highlightSeatNum;
+
   container.innerHTML = window.CoachLayout.renderCoachSection(
     AppState.currentTrainSchedule,
     AppState.selectedCoachCode,
-    AppState.highlightSeatNum
+    seatsToHighlight,
+    AppState.pnrCoachSet
   );
+
+  const activePill = container.querySelector('.rake-item-active');
+  if (activePill) {
+    activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }
+
   const input = document.getElementById('coach-seat-finder-input');
   if (input && !input.dataset.boundEnter) {
     input.dataset.boundEnter = '1';
@@ -1764,6 +1826,19 @@ function renderTrainCoachSection() {
       }
     });
   }
+}
+
+function viewPnrCoachLayout(coach, seat) {
+  if (coach) AppState.selectedCoachCode = coach;
+  if (seat) AppState.highlightSeatNum = parseInt(seat, 10) || null;
+  document.getElementById('train-schedule-section')?.classList.remove('hidden');
+  const coachSec = document.getElementById('train-coach-section');
+  const toggleIcon = document.getElementById('coach-toggle-icon');
+  if (coachSec) coachSec.classList.remove('hidden');
+  if (toggleIcon) toggleIcon.textContent = '▲ Hide';
+  renderTrainCoachSection();
+  const card = document.getElementById('train-coach-card');
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function selectTrainCoach(code) {
@@ -1809,7 +1884,7 @@ function findCoachAndSeat() {
 
   renderTrainCoachSection();
 
-  const highlighted = document.querySelector('#train-coach-section .seat-tile.seat-highlight');
+  const highlighted = document.querySelector('#train-coach-section .tv-berth.tv-berth-active');
   if (highlighted) {
     highlighted.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   } else if (seatQuery !== null) {
@@ -1837,5 +1912,6 @@ window.checkPNR = checkPNR;
 window.selectTrainCoach = selectTrainCoach;
 window.selectCoachSeat = selectCoachSeat;
 window.findCoachAndSeat = findCoachAndSeat;
+window.viewPnrCoachLayout = viewPnrCoachLayout;
 window.setCalendarMode = setCalendarMode;
 window.jumpToSingleMonth = jumpToSingleMonth;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arp-notifier-v3.1.0';
+const CACHE_NAME = 'arp-notifier-v3.1.1';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -6,11 +6,11 @@ const STATIC_ASSETS = [
   './css/main.css',
   './css/themes.css',
   './css/animations.css',
-  './js/app.js?v=3.1.0',
-  './js/firebase-config.js?v=3.1.0',
-  './js/arp-calculator.js?v=3.1.0',
-  './js/train-api.js?v=3.1.0',
-  './js/coach-layout.js?v=3.1.0',
+  './js/app.js?v=3.1.1',
+  './js/firebase-config.js?v=3.1.1',
+  './js/arp-calculator.js?v=3.1.1',
+  './js/train-api.js?v=3.1.1',
+  './js/coach-layout.js?v=3.1.1',
   './js/festivals.js?v=3.1.0',
   './js/events-manager.js?v=3.1.0',
   './js/ui-components.js?v=3.1.0',
