@@ -1863,6 +1863,22 @@ function toggleRakeStyle(currentStyle) {
   renderTrainCoachSection();
 }
 
+function editTrainRake() {
+  if (!AppState.currentTrainSchedule || !window.CoachLayout) return;
+  const num = AppState.currentTrainSchedule.train_number || '';
+  const currentRake = window.CoachLayout.buildRakeForTrain(AppState.currentTrainSchedule).join(' ');
+  const entered = window.prompt(
+    `Enter coach sequence for Train ${num} (space/comma separated, leave blank to reset to default):`,
+    currentRake
+  );
+  if (entered === null) return;
+  window.CoachLayout.saveCustomRake(num, entered.trim());
+  AppState.selectedCoachCode = null;
+  AppState.highlightSeatNum = null;
+  renderTrainCoachSection();
+  UI.toast(entered.trim() ? `Saved custom rake for Train ${num}` : `Reset Train ${num} to default rake`, 'success');
+}
+
 function selectTrainCoach(code) {
   AppState.selectedCoachCode = code;
   AppState.highlightSeatNum = null;
@@ -1936,5 +1952,6 @@ window.selectCoachSeat = selectCoachSeat;
 window.findCoachAndSeat = findCoachAndSeat;
 window.viewPnrCoachLayout = viewPnrCoachLayout;
 window.toggleRakeStyle = toggleRakeStyle;
+window.editTrainRake = editTrainRake;
 window.setCalendarMode = setCalendarMode;
 window.jumpToSingleMonth = jumpToSingleMonth;

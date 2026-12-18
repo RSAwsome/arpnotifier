@@ -8,6 +8,8 @@
   'use strict';
 
   const KNOWN_RAKES = {
+    '17240': ['ENG', 'SLR', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'B1', 'C1', 'D1', 'D2', 'D3', 'GS', 'GS', 'SLR'],
+    '17239': ['ENG', 'SLR', 'GS', 'GS', 'D3', 'D2', 'D1', 'C1', 'B1', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'GS', 'SLR'],
     '17250': ['ENG', 'SLR', 'GS', 'GS', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'B1', 'B2', 'B3', 'A1', 'GS', 'SLR'],
     '12723': ['ENG', 'SLR', 'GS', 'GS', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'PC', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'A1', 'A2', 'H1', 'SLR'],
     '12724': ['ENG', 'SLR', 'H1', 'A2', 'A1', 'B6', 'B5', 'B4', 'B3', 'B2', 'B1', 'PC', 'S6', 'S5', 'S4', 'S3', 'S2', 'S1', 'GS', 'GS', 'SLR'],
@@ -103,8 +105,29 @@
     return maxSeat && maxSeat > base ? maxSeat : base;
   }
 
+  function getCustomRake(trainNumber) {
+    try {
+      const map = JSON.parse(localStorage.getItem('tas_custom_rakes_v1') || '{}');
+      return map[String(trainNumber || '').trim()] || null;
+    } catch { return null; }
+  }
+
+  function saveCustomRake(trainNumber, rawText) {
+    const num = String(trainNumber || '').trim();
+    if (!num) return null;
+    const parsed = parseLiveCoachPosition(rawText);
+    try {
+      const map = JSON.parse(localStorage.getItem('tas_custom_rakes_v1') || '{}');
+      if (parsed) map[num] = parsed;
+      else delete map[num];
+      localStorage.setItem('tas_custom_rakes_v1', JSON.stringify(map));
+    } catch {}
+    return parsed;
+  }
+
   function buildRakeForTrain(trainData, requiredCoaches) {
-    const live = parseLiveCoachPosition(trainData?.coach_position || trainData?.coaches);
+    const custom = getCustomRake(trainData?.train_number);
+    const live = custom || parseLiveCoachPosition(trainData?.coach_position || trainData?.coaches);
     let rake;
     if (live) {
       rake = live.slice();
@@ -531,6 +554,9 @@
           <div class="tv-header-sub">${trainNo} - ${trainName}</div>
         </div>
         <div class="tv-finder-bar">
+          <button type="button" class="tv-finder-btn" style="background:rgba(255,255,255,0.2);color:#fff;" onclick="editTrainRake()" title="Customize this train's coach sequence">
+            ✏️ Rake
+          </button>
           <button type="button" class="tv-finder-btn" style="background:rgba(255,255,255,0.2);color:#fff;" onclick="toggleRakeStyle('${rakeStyle}')" title="Switch between LHB and ICF coach capacity">
             ${rakeStyle}
           </button>
@@ -571,6 +597,7 @@
     normalizeCoachCode,
     classifyCoach,
     buildRakeForTrain,
+    saveCustomRake,
     getBerthInfo,
     renderCoachSection
   };
