@@ -821,7 +821,22 @@
                 <span class="text-xs font-bold uppercase text-accent">Add New Ticket Entry</span>
                 <button type="button" id="btnCancelAddForm" class="text-xs text-muted" style="background:none;border:none;cursor:pointer;">✕ Close</button>
               </div>
+
+              <!-- Step 1: PNR Auto-Fill Box -->
+              <div style="padding:10px;border-radius:10px;background:rgba(108,99,255,0.08);border:1px solid var(--accent-dim);margin-bottom:10px;">
+                <label class="input-label" for="addTicketPnrInput">1. Enter 10-Digit PNR (Auto-fills Ticket Details) or Enter Manually Below</label>
+                <div style="display:flex;gap:8px;">
+                  <input id="addTicketPnrInput" name="pnr" type="tel" maxlength="10" inputmode="numeric" placeholder="Enter 10-digit PNR" class="input-field font-mono font-bold" style="padding:8px;font-size:12px;" />
+                  <button type="button" id="btnFetchTicketPnr" class="btn btn-primary btn-sm" style="white-space:nowrap;padding:0 12px;">Fetch PNR</button>
+                </div>
+                <p id="addTicketPnrStatus" class="hidden text-xs mt-1 font-semibold"></p>
+              </div>
+
               <div class="tas-add-grid">
+                <div class="input-group">
+                  <label class="input-label">Train No</label>
+                  <input id="addTicketTrNoInput" name="trNo" type="text" placeholder="18520" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                </div>
                 <div class="input-group">
                   <label class="input-label" for="addTicketDateInput">Date *</label>
                   <input id="addTicketDateInput" name="date" type="date" required class="input-field font-mono" style="padding:8px;font-size:12px;" />
@@ -829,54 +844,58 @@
                 <div class="input-group">
                   <label class="input-label" for="addTicketTaskSelect">Task *</label>
                   <select id="addTicketTaskSelect" name="task" required class="input-field" style="padding:8px;font-size:12px;">
-                    <option value="sell">Sell</option>
                     <option value="self">Self</option>
+                    <option value="sell">Sell</option>
                     <option value="others">Others</option>
                   </select>
                 </div>
                 <div class="input-group">
-                  <label class="input-label">Train *</label>
-                  <input name="train" type="text" required placeholder="Ltt vsk" class="input-field" style="padding:8px;font-size:12px;" />
-                </div>
-                <div class="input-group">
                   <label class="input-label">Src *</label>
-                  <input name="src" type="text" required placeholder="Chz" class="input-field" style="padding:8px;font-size:12px;" />
+                  <input id="addTicketSrcInput" name="src" type="text" required placeholder="Chz" class="input-field" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
                   <label class="input-label">Dest *</label>
-                  <input name="dest" type="text" required placeholder="Ndd" class="input-field" style="padding:8px;font-size:12px;" />
+                  <input id="addTicketDestInput" name="dest" type="text" required placeholder="Ndd" class="input-field" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
                   <label class="input-label">Name *</label>
-                  <input name="name" type="text" required placeholder="Ramsai" class="input-field" style="padding:8px;font-size:12px;" />
+                  <input id="addTicketNameInput" name="name" type="text" required placeholder="Ramsai" class="input-field" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
                   <label class="input-label">Price *</label>
-                  <input name="price" type="text" required placeholder="322" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                  <input id="addTicketPriceInput" name="price" type="text" required placeholder="322" class="input-field font-mono" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
                   <label class="input-label">Age *</label>
-                  <input name="age" type="text" required placeholder="22" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                  <input id="addTicketAgeInput" name="age" type="text" required placeholder="22" class="input-field font-mono" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
                   <label class="input-label">Coach *</label>
-                  <input name="coach" type="text" required placeholder="S2 or RLWL" class="input-field" style="padding:8px;font-size:12px;" />
+                  <input id="addTicketCoachInput" name="coach" type="text" required placeholder="S2 or RLWL" class="input-field" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
                   <label class="input-label">Seat *</label>
-                  <input name="seat" type="text" required placeholder="2" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                  <input id="addTicketSeatInput" name="seat" type="text" required placeholder="2" class="input-field font-mono" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
                   <label class="input-label">Type</label>
-                  <input name="type" type="text" placeholder="Mb/Su/Ub/-" class="input-field" style="padding:8px;font-size:12px;" />
+                  <input id="addTicketTypeInput" name="type" type="text" placeholder="Mb/Su/Ub/-" class="input-field" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
-                  <label class="input-label">TrNo</label>
-                  <input name="trNo" type="text" placeholder="18520" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                  <label class="input-label">Train Name *</label>
+                  <input id="addTicketTrainInput" name="train" type="text" required placeholder="Ltt vsk" class="input-field" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
-                  <label class="input-label">PNR</label>
-                  <input name="pnr" type="tel" maxlength="10" placeholder="10-digit PNR" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                  <label class="input-label" for="addTicketBookedBySelect">Login / Booked By *</label>
+                  <select id="addTicketBookedBySelect" name="bookedBySelect" class="input-field" style="padding:8px;font-size:12px;">
+                    <option value="9989">9989</option>
+                    <option value="8185">8185</option>
+                    <option value="__custom__">Enter Name...</option>
+                  </select>
+                </div>
+                <div class="input-group hidden" id="addTicketBookedByCustomGroup">
+                  <label class="input-label" for="addTicketBookedByCustom">Booked By Name *</label>
+                  <input id="addTicketBookedByCustom" name="bookedByCustom" type="text" placeholder="Enter name" class="input-field" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group" style="justify-content:flex-end;">
                   <button type="submit" class="btn btn-primary btn-sm w-full" style="height:35px;">Save Ticket</button>
@@ -888,14 +907,14 @@
             <div class="tas-filter-grid">
               <div class="input-group">
                 <label class="input-label" for="filterSearch">Search</label>
-                <input id="filterSearch" type="text" placeholder="Train, TrNo, seat..." class="input-field" style="padding:8px;font-size:12px;" />
+                <input id="filterSearch" type="text" placeholder="TrNo, PNR, login..." class="input-field" style="padding:8px;font-size:12px;" />
               </div>
               <div class="input-group">
                 <label class="input-label" for="filterTask">Task</label>
                 <select id="filterTask" class="input-field" style="padding:8px;font-size:12px;">
                   <option value="all">All Tasks</option>
-                  <option value="sell">Sell</option>
                   <option value="self">Self</option>
+                  <option value="sell">Sell</option>
                   <option value="others">Others</option>
                 </select>
               </div>
@@ -936,16 +955,17 @@
                 <select id="sortSelect" class="input-field" style="width:auto;padding:6px 10px;font-size:12px;">
                   <option value="date:asc">Date — Earliest First</option>
                   <option value="date:desc">Date — Latest First</option>
-                  <option value="task:asc">Task (Sell / Self / Others)</option>
+                  <option value="trNo:asc">Train No (Asc)</option>
+                  <option value="task:asc">Task (Self / Sell / Others)</option>
                   <option value="name:asc">Passenger (A → Z)</option>
                   <option value="price:asc">Price — Low to High</option>
                   <option value="price:desc">Price — High to Low</option>
-                  <option value="train:asc">Train (A → Z)</option>
                   <option value="src:asc">Source (A → Z)</option>
                   <option value="dest:asc">Destination (A → Z)</option>
                   <option value="coach:asc">Coach (A → Z)</option>
-                  <option value="trNo:asc">Train No (Asc)</option>
                   <option value="pnr:asc">PNR (Asc)</option>
+                  <option value="train:asc">Train Name (A → Z)</option>
+                  <option value="bookedBy:asc">Login / Booked By</option>
                 </select>
               </div>
               <div class="row row-gap-xs" style="align-items:center;flex-wrap:wrap;">
@@ -973,9 +993,9 @@
             <table class="tas-table">
               <thead>
                 <tr>
+                  <th data-sort="trNo">TrNo <span class="sort-ind"></span></th>
                   <th data-sort="date">Date <span class="sort-ind">↑</span></th>
                   <th data-sort="task">Task <span class="sort-ind"></span></th>
-                  <th data-sort="train">Train <span class="sort-ind"></span></th>
                   <th data-sort="src">Src <span class="sort-ind"></span></th>
                   <th data-sort="dest">Dest <span class="sort-ind"></span></th>
                   <th data-sort="name">Name <span class="sort-ind"></span></th>
@@ -984,8 +1004,9 @@
                   <th data-sort="coach">Coach <span class="sort-ind"></span></th>
                   <th data-sort="seat">Seat <span class="sort-ind"></span></th>
                   <th data-sort="type">Type <span class="sort-ind"></span></th>
-                  <th data-sort="trNo">TrNo <span class="sort-ind"></span></th>
                   <th data-sort="pnr">PNR <span class="sort-ind"></span></th>
+                  <th data-sort="train">Train <span class="sort-ind"></span></th>
+                  <th data-sort="bookedBy">Login <span class="sort-ind"></span></th>
                   <th style="text-align:right;">Actions</th>
                 </tr>
               </thead>
@@ -1187,14 +1208,14 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=2.7.0"></script>
-<script src="js/festivals.js?v=2.7.0"></script>
-<script src="js/firebase-config.js?v=2.7.0"></script>
-<script src="js/train-api.js?v=2.7.0"></script>
-<script src="js/events-manager.js?v=2.7.0"></script>
-<script src="js/ui-components.js?v=2.7.0"></script>
-<script src="js/app.js?v=2.7.0"></script>
-<script src="js/ticket-studio.js?v=2.7.0"></script>
+<script src="js/arp-calculator.js?v=2.8.0"></script>
+<script src="js/festivals.js?v=2.8.0"></script>
+<script src="js/firebase-config.js?v=2.8.0"></script>
+<script src="js/train-api.js?v=2.8.0"></script>
+<script src="js/events-manager.js?v=2.8.0"></script>
+<script src="js/ui-components.js?v=2.8.0"></script>
+<script src="js/app.js?v=2.8.0"></script>
+<script src="js/ticket-studio.js?v=2.8.0"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

@@ -30,14 +30,14 @@
   };
 
   const SAMPLE_TICKETS = [
-    { id: 't1', date: '2026-12-17', task: 'sell', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'RLWL', seat: '13', type: '-', trNo: '18520', pnr: '4123456781' },
-    { id: 't2', date: '2026-12-18', task: 'sell', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'S2', seat: '2', type: 'Mb', trNo: '18520', pnr: '4123456782' },
-    { id: 't3', date: '2026-12-18', task: 'others', train: 'Ltt vsk', src: 'Chz', dest: 'Ndd', name: 'Surya', price: '322', age: '22', coach: 'S4', seat: '40', type: 'Su', trNo: '18520', pnr: '4123456783' },
-    { id: 't8', date: '2027-01-03', task: 'self', train: 'Akpchz', src: 'ndd', dest: 'chz', name: 'Ramsai', price: '307', age: '22', coach: 'S10', seat: '8', type: 'Su', trNo: '17233', pnr: '4123456784' },
-    { id: 't4', date: '2027-01-19', task: 'sell', train: 'Gdvri', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '347', age: '22', coach: 'Glwl', seat: '188', type: '-', trNo: '12727', pnr: '4123456785' },
-    { id: 't5', date: '2027-01-19', task: 'sell', train: 'vska', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '307', age: '22', coach: 'Rlwl', seat: '5', type: '-', trNo: '12703', pnr: '4123456786' },
-    { id: 't6', date: '2027-01-22', task: 'self', train: 'Nydri', src: 'Sc', dest: 'tpty', name: 'Ramsai', price: '442', age: '22', coach: 'S6', seat: '6', type: 'Ub', trNo: '12734', pnr: '4123456787' },
-    { id: 't7', date: '2027-01-22', task: 'others', train: 'cct', src: 'ndd', dest: 'Tpty', name: 'Ramsai', price: '342', age: '22', coach: 'S6', seat: '40', type: 'Su', trNo: '17250', pnr: '4123456788' }
+    { id: 't1', trNo: '18520', date: '2026-12-17', task: 'sell', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'RLWL', seat: '13', type: '-', pnr: '4123456781', train: 'Ltt vsk', bookedBy: '9989' },
+    { id: 't2', trNo: '18520', date: '2026-12-18', task: 'sell', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'S2', seat: '2', type: 'Mb', pnr: '4123456782', train: 'Ltt vsk', bookedBy: '9989' },
+    { id: 't3', trNo: '18520', date: '2026-12-18', task: 'others', src: 'Chz', dest: 'Ndd', name: 'Surya', price: '322', age: '22', coach: 'S4', seat: '40', type: 'Su', pnr: '4123456783', train: 'Ltt vsk', bookedBy: '8185' },
+    { id: 't8', trNo: '17233', date: '2027-01-03', task: 'self', src: 'ndd', dest: 'chz', name: 'Ramsai', price: '307', age: '22', coach: 'S10', seat: '8', type: 'Su', pnr: '4123456784', train: 'Akpchz', bookedBy: '9989' },
+    { id: 't4', trNo: '12727', date: '2027-01-19', task: 'sell', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '347', age: '22', coach: 'Glwl', seat: '188', type: '-', pnr: '4123456785', train: 'Gdvri', bookedBy: '9989' },
+    { id: 't5', trNo: '12703', date: '2027-01-19', task: 'sell', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '307', age: '22', coach: 'Rlwl', seat: '5', type: '-', pnr: '4123456786', train: 'vska', bookedBy: '8185' },
+    { id: 't6', trNo: '12734', date: '2027-01-22', task: 'self', src: 'Sc', dest: 'tpty', name: 'Ramsai', price: '442', age: '22', coach: 'S6', seat: '6', type: 'Ub', pnr: '4123456787', train: 'Nydri', bookedBy: '9989' },
+    { id: 't7', trNo: '17250', date: '2027-01-22', task: 'others', src: 'ndd', dest: 'Tpty', name: 'Ramsai', price: '342', age: '22', coach: 'S6', seat: '40', type: 'Su', pnr: '4123456788', train: 'cct', bookedBy: '8185' }
   ];
 
   const FULL_MONTH_NAMES = [
@@ -113,6 +113,113 @@
     if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return null;
     const [y, m, d] = isoStr.split('-').map(Number);
     return new Date(y, m - 1, d, 12, 0, 0);
+  }
+
+  function parsePnrDateToISO(dojStr) {
+    if (!dojStr) return '';
+    const raw = String(dojStr).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    // Handle DD-MMM-YYYY (e.g. 15-Dec-2026) or DD-MM-YYYY
+    const monthMap = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+    const m1 = raw.match(/^(\d{1,2})[-/\s]([A-Za-z]{3,})[-/\s](\d{4})$/);
+    if (m1) {
+      const mm = monthMap[m1[2].slice(0, 3).toLowerCase()];
+      if (mm) return `${m1[3]}-${mm}-${String(m1[1]).padStart(2, '0')}`;
+    }
+    const m2 = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (m2) {
+      return `${m2[3]}-${String(m2[2]).padStart(2, '0')}-${String(m2[1]).padStart(2, '0')}`;
+    }
+    const parsed = new Date(raw);
+    if (!isNaN(parsed.getTime())) {
+      const y = parsed.getFullYear();
+      const m = String(parsed.getMonth() + 1).padStart(2, '0');
+      const d = String(parsed.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    return '';
+  }
+
+  function parsePnrSeatInfo(pass) {
+    if (!pass) return { coach: '', seat: '', type: '-' };
+    let coach = (pass.Coach || '').trim();
+    let seat = (pass.Berth || '').toString().trim();
+    let type = (pass.BerthType || '-').trim() || '-';
+
+    if (!coach || !seat) {
+      const status = String(pass.CurrentStatus || pass.BookingStatus || '').trim();
+      const parts = status.split(/[\/\s]+/).filter(Boolean);
+      // e.g. CNF/S4/23 or RLWL/13
+      if (parts.length >= 3 && parts[0].toUpperCase() === 'CNF') {
+        if (!coach) coach = parts[1];
+        if (!seat) seat = parts[2];
+      } else if (parts.length >= 2) {
+        if (!coach) coach = parts[0];
+        if (!seat) seat = parts[1];
+      } else if (parts.length === 1 && !coach) {
+        coach = parts[0];
+      }
+    }
+    return { coach, seat, type };
+  }
+
+  async function fetchAndPrefillTicketFromPNR(pnrVal) {
+    const pnr = String(pnrVal || '').trim();
+    const statusEl = document.getElementById('addTicketPnrStatus');
+    const setStatus = (msg, color) => {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.style.color = color;
+      statusEl.classList.remove('hidden');
+    };
+
+    if (!/^\d{10}$/.test(pnr)) {
+      setStatus('Invalid PNR — please enter a valid 10-digit PNR or add ticket details manually.', '#f87171');
+      notify('Invalid PNR — enter 10 digits or fill manually', 'warning');
+      return;
+    }
+
+    if (typeof window.TRAIN_API === 'undefined' || typeof window.TRAIN_API.getPNRStatus !== 'function') {
+      setStatus('PNR service unavailable — please fill details manually.', '#f87171');
+      return;
+    }
+
+    setStatus('⏳ Fetching PNR details...', 'var(--accent)');
+    const res = await window.TRAIN_API.getPNRStatus(pnr);
+
+    if (!res || !res.success || !res.data) {
+      setStatus('Invalid or flushed PNR — enter a valid PNR or add ticket details manually.', '#f87171');
+      notify('Invalid PNR — enter a valid PNR or fill manually', 'warning');
+      return;
+    }
+
+    const p = res.data;
+    const isoDate = parsePnrDateToISO(p.Doj || p.SourceDoj);
+    const src = (p.BoardingPoint || p.From || '').trim();
+    const dest = (p.ReservationUpto || p.To || '').trim();
+    const trNo = (p.TrainNo || '').toString().trim();
+    const trainName = (p.TrainName || '').trim();
+    const price = (p.TicketFare || p.BookingFare || '').toString().trim();
+    const firstPass = Array.isArray(p.PassengerStatus) && p.PassengerStatus.length > 0 ? p.PassengerStatus[0] : null;
+    const seatInfo = parsePnrSeatInfo(firstPass);
+
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el && v !== undefined && v !== null && String(v).trim() !== '') el.value = String(v).trim();
+    };
+
+    setVal('addTicketTrNoInput', trNo);
+    setVal('addTicketDateInput', isoDate);
+    setVal('addTicketSrcInput', src);
+    setVal('addTicketDestInput', dest);
+    setVal('addTicketPriceInput', price);
+    setVal('addTicketCoachInput', seatInfo.coach);
+    setVal('addTicketSeatInput', seatInfo.seat);
+    setVal('addTicketTypeInput', seatInfo.type);
+    setVal('addTicketTrainInput', trainName);
+
+    setStatus(`✅ Auto-filled from PNR (${trNo}${trainName ? ' • ' + trainName : ''}). Fill/edit remaining fields and Save.`, '#34d399');
+    notify('PNR details auto-filled!', 'success');
   }
 
   function formatISOToHumanSublabel(isoStr) {
@@ -306,7 +413,7 @@
       const tTask = normalizeTask(t.task);
       if (q) {
         const humanSub = formatISOToHumanSublabel(t.date);
-        const hay = [t.date, tTask, humanSub, t.train, t.src, t.dest, t.name, t.price, t.age, t.coach, t.seat, t.type, t.trNo, t.pnr]
+        const hay = [t.trNo, t.date, tTask, humanSub, t.src, t.dest, t.name, t.price, t.age, t.coach, t.seat, t.type, t.pnr, t.train, t.bookedBy]
           .join(' ')
           .toLowerCase();
         if (!hay.includes(q)) return false;
@@ -380,9 +487,9 @@
     }
 
     const colDisplayNames = {
+      trNo: `Train No (${sortState.dir.toUpperCase()})`,
       date: sortState.dir === 'asc' ? 'Date (Earliest First)' : 'Date (Latest First)',
       task: `Task (${sortState.dir.toUpperCase()})`,
-      train: `Train (${sortState.dir.toUpperCase()})`,
       src: `Src (${sortState.dir.toUpperCase()})`,
       dest: `Dest (${sortState.dir.toUpperCase()})`,
       name: `Name (${sortState.dir.toUpperCase()})`,
@@ -391,8 +498,9 @@
       coach: `Coach (${sortState.dir.toUpperCase()})`,
       seat: `Seat (${sortState.dir.toUpperCase()})`,
       type: `Type (${sortState.dir.toUpperCase()})`,
-      trNo: `TrNo (${sortState.dir.toUpperCase()})`,
-      pnr: `PNR (${sortState.dir.toUpperCase()})`
+      pnr: `PNR (${sortState.dir.toUpperCase()})`,
+      train: `Train Name (${sortState.dir.toUpperCase()})`,
+      bookedBy: `Login (${sortState.dir.toUpperCase()})`
     };
     const sortLbl = document.getElementById('currentSortLabel');
     if (sortLbl) sortLbl.textContent = colDisplayNames[sortState.key] || comboVal;
@@ -400,21 +508,42 @@
     if (rows.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="14" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
+          <td colspan="15" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
             No tickets match your current filters. Tap <strong>Reset Filters</strong> or <strong>+ Add Ticket</strong>.
           </td>
         </tr>`;
       return;
     }
 
-    const textCols = ['train', 'src', 'dest', 'name', 'price', 'age', 'coach', 'seat', 'type', 'trNo'];
+    const middleCols = ['src', 'dest', 'name', 'price', 'age', 'coach', 'seat', 'type'];
+
+    const renderEditableCell = (ticket, col) => {
+      const val = ticket[col] ?? '';
+      const isMono = ['price', 'seat', 'trNo', 'age'].includes(col);
+      if (col === 'coach') {
+        const wl = isWaitlistCoach(ticket.coach);
+        const coachClass = wl ? 'tas-coach-wl' : 'tas-coach-cnf';
+        return `
+          <td>
+            <span contenteditable="true" spellcheck="false" data-id="${escapeHtml(ticket.id)}" data-col="${col}"
+              class="editable-cell tas-editable ${coachClass}" style="border-radius:6px;padding:3px 7px;">${escapeHtml(val)}</span>
+          </td>`;
+      }
+      return `
+        <td>
+          <div contenteditable="true" spellcheck="false" data-id="${escapeHtml(ticket.id)}" data-col="${col}"
+            class="editable-cell tas-editable ${isMono ? 'font-mono' : ''}">${escapeHtml(val)}</div>
+        </td>`;
+    };
 
     tbody.innerHTML = rows.map(ticket => {
-      const wl = isWaitlistCoach(ticket.coach);
       const isPast = ticket.date && ticket.date < todayISO;
-      const coachClass = wl ? 'tas-coach-wl' : 'tas-coach-cnf';
       const taskVal = normalizeTask(ticket.task);
+      const taskLetter = taskVal === 'others' ? 'O' : 'S';
       const taskTitle = taskVal === 'self' ? 'Self (tap to change)' : (taskVal === 'others' ? 'Others (tap to change)' : 'Sell (tap to change)');
+      const bookedVal = (ticket.bookedBy && String(ticket.bookedBy).trim()) ? String(ticket.bookedBy).trim() : '9989';
+
+      const trNoCell = renderEditableCell(ticket, 'trNo');
 
       const dateCell = `
         <td>
@@ -430,25 +559,10 @@
       const taskCell = `
         <td style="text-align:center;">
           <button type="button" data-action="edit-task" data-id="${escapeHtml(ticket.id)}" data-task="${taskVal}"
-            class="tas-task-badge tas-task-${taskVal}" title="${taskTitle}">S</button>
+            class="tas-task-badge tas-task-${taskVal}" title="${taskTitle}">${taskLetter}</button>
         </td>`;
 
-      const otherCells = textCols.map(col => {
-        const val = ticket[col] ?? '';
-        const isMono = ['price', 'seat', 'trNo', 'age'].includes(col);
-        if (col === 'coach') {
-          return `
-            <td>
-              <span contenteditable="true" spellcheck="false" data-id="${escapeHtml(ticket.id)}" data-col="${col}"
-                class="editable-cell tas-editable ${coachClass}" style="border-radius:6px;padding:3px 7px;">${escapeHtml(val)}</span>
-            </td>`;
-        }
-        return `
-          <td>
-            <div contenteditable="true" spellcheck="false" data-id="${escapeHtml(ticket.id)}" data-col="${col}"
-              class="editable-cell tas-editable ${isMono ? 'font-mono' : ''}">${escapeHtml(val)}</div>
-          </td>`;
-      }).join('');
+      const middleCells = middleCols.map(col => renderEditableCell(ticket, col)).join('');
 
       const pnrCell = `
         <td>
@@ -460,12 +574,24 @@
           </div>
         </td>`;
 
+      const trainNameCell = renderEditableCell(ticket, 'train');
+
+      const bookedByCell = `
+        <td>
+          <button type="button" data-action="edit-booked-by" data-id="${escapeHtml(ticket.id)}" data-booked="${escapeHtml(bookedVal)}"
+            class="tas-editable font-mono" style="background:var(--input-bg);border:1px solid var(--glass-border);border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer;"
+            title="Login / Booked By (tap to change)">${escapeHtml(bookedVal)}</button>
+        </td>`;
+
       return `
         <tr>
+          ${trNoCell}
           ${dateCell}
           ${taskCell}
-          ${otherCells}
+          ${middleCells}
           ${pnrCell}
+          ${trainNameCell}
+          ${bookedByCell}
           <td style="text-align:right;">
             <div class="row row-gap-xs" style="justify-content:flex-end;">
               <button type="button" data-action="use-alert" data-id="${escapeHtml(ticket.id)}"
@@ -638,11 +764,17 @@
     const addDateInput = document.getElementById('addTicketDateInput');
     if (addDateInput) addDateInput.value = getTodayISODate();
 
+    const pnrAddInput = document.getElementById('addTicketPnrInput');
+    const bookedBySelect = document.getElementById('addTicketBookedBySelect');
+    const bookedByCustomGroup = document.getElementById('addTicketBookedByCustomGroup');
+    const bookedByCustomInput = document.getElementById('addTicketBookedByCustom');
+
     document.getElementById('btnToggleAddForm')?.addEventListener('click', () => {
       addForm?.classList.toggle('hidden');
       if (addForm && !addForm.classList.contains('hidden')) {
         if (addDateInput && !addDateInput.value) addDateInput.value = getTodayISODate();
-        addDateInput?.focus();
+        document.getElementById('addTicketPnrStatus')?.classList.add('hidden');
+        (pnrAddInput || addDateInput)?.focus();
       }
     });
 
@@ -650,14 +782,45 @@
       addForm?.classList.add('hidden');
     });
 
+    document.getElementById('btnFetchTicketPnr')?.addEventListener('click', () => {
+      fetchAndPrefillTicketFromPNR(pnrAddInput?.value);
+    });
+
+    pnrAddInput?.addEventListener('input', () => {
+      const val = pnrAddInput.value.trim();
+      if (val.length === 10 && /^\d{10}$/.test(val)) {
+        fetchAndPrefillTicketFromPNR(val);
+      }
+    });
+
+    bookedBySelect?.addEventListener('change', () => {
+      if (bookedBySelect.value === '__custom__') {
+        bookedByCustomGroup?.classList.remove('hidden');
+        if (bookedByCustomInput) {
+          bookedByCustomInput.required = true;
+          bookedByCustomInput.focus();
+        }
+      } else {
+        bookedByCustomGroup?.classList.add('hidden');
+        if (bookedByCustomInput) {
+          bookedByCustomInput.required = false;
+          bookedByCustomInput.value = '';
+        }
+      }
+    });
+
     addForm?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(addForm);
+      const selBooked = (fd.get('bookedBySelect') || '9989').toString().trim();
+      const customBooked = (fd.get('bookedByCustom') || '').toString().trim();
+      const bookedByVal = (selBooked === '__custom__' ? customBooked : selBooked) || '9989';
+
       const newTicket = {
         id: 't_' + Date.now(),
+        trNo: (fd.get('trNo') || '').toString().trim(),
         date: (fd.get('date') || getTodayISODate()).toString().trim(),
         task: normalizeTask(fd.get('task')),
-        train: (fd.get('train') || '').toString().trim(),
         src: (fd.get('src') || '').toString().trim(),
         dest: (fd.get('dest') || '').toString().trim(),
         name: (fd.get('name') || '').toString().trim(),
@@ -666,16 +829,19 @@
         coach: (fd.get('coach') || '').toString().trim(),
         seat: (fd.get('seat') || '').toString().trim(),
         type: (fd.get('type') || '-').toString().trim() || '-',
-        trNo: (fd.get('trNo') || '').toString().trim(),
-        pnr: (fd.get('pnr') || '').toString().trim()
+        pnr: (fd.get('pnr') || '').toString().trim(),
+        train: (fd.get('train') || '').toString().trim(),
+        bookedBy: bookedByVal
       };
       tickets.unshift(newTicket);
       saveTicketsToStorage();
       renderTicketsTable();
       addForm.reset();
       if (addDateInput) addDateInput.value = getTodayISODate();
+      bookedByCustomGroup?.classList.add('hidden');
+      document.getElementById('addTicketPnrStatus')?.classList.add('hidden');
       addForm.classList.add('hidden');
-      notify(`Added ticket (${newTicket.date} • ${newTicket.train})`, 'success');
+      notify(`Added ticket (${newTicket.date} • ${newTicket.trNo || newTicket.train})`, 'success');
     });
 
     const tbody = document.getElementById('ticketsTableBody');
@@ -690,6 +856,30 @@
           saveTicketsToStorage();
           renderTicketsTable();
           notify(`Task updated to ${newTask.toUpperCase()}`, 'success');
+        }
+        return;
+      }
+
+      const bookedSelect = e.target.closest('.tas-booked-select');
+      if (bookedSelect) {
+        const id = bookedSelect.getAttribute('data-id');
+        if (bookedSelect.value === '__custom__') {
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'tas-task-select tas-booked-custom-input font-mono';
+          inp.placeholder = 'Enter name';
+          inp.style.width = '92px';
+          inp.setAttribute('data-id', id);
+          bookedSelect.replaceWith(inp);
+          inp.focus();
+          return;
+        }
+        const ticket = tickets.find(t => t.id === id);
+        if (ticket) {
+          ticket.bookedBy = bookedSelect.value;
+          saveTicketsToStorage();
+          renderTicketsTable();
+          notify(`Login updated to ${bookedSelect.value}`, 'success');
         }
         return;
       }
@@ -709,7 +899,20 @@
     });
 
     tbody?.addEventListener('focusout', (e) => {
-      if (e.target.closest('.tas-task-select')) {
+      const bookedInp = e.target.closest('.tas-booked-custom-input');
+      if (bookedInp) {
+        const id = bookedInp.getAttribute('data-id');
+        const val = bookedInp.value.trim();
+        const ticket = tickets.find(t => t.id === id);
+        if (ticket && val) {
+          ticket.bookedBy = val;
+          saveTicketsToStorage();
+          notify(`Login updated to ${val}`, 'success');
+        }
+        renderTicketsTable();
+        return;
+      }
+      if (e.target.closest('.tas-task-select') || e.target.closest('.tas-booked-select')) {
         renderTicketsTable();
         return;
       }
@@ -730,6 +933,12 @@
     });
 
     tbody?.addEventListener('keydown', (e) => {
+      const bookedInp = e.target.closest('.tas-booked-custom-input');
+      if (bookedInp && e.key === 'Enter') {
+        e.preventDefault();
+        bookedInp.blur();
+        return;
+      }
       const cell = e.target.closest('.editable-cell');
       if (!cell) return;
       if (e.key === 'Enter') {
@@ -749,9 +958,23 @@
         sel.className = 'tas-task-select';
         sel.setAttribute('data-id', id);
         sel.innerHTML = `
-          <option value="sell" ${curTask === 'sell' ? 'selected' : ''}>Sell</option>
           <option value="self" ${curTask === 'self' ? 'selected' : ''}>Self</option>
+          <option value="sell" ${curTask === 'sell' ? 'selected' : ''}>Sell</option>
           <option value="others" ${curTask === 'others' ? 'selected' : ''}>Others</option>
+        `;
+        btn.replaceWith(sel);
+        sel.focus();
+      } else if (action === 'edit-booked-by') {
+        const curVal = btn.getAttribute('data-booked') || '9989';
+        const isPreset = curVal === '9989' || curVal === '8185';
+        const sel = document.createElement('select');
+        sel.className = 'tas-task-select tas-booked-select font-mono';
+        sel.setAttribute('data-id', id);
+        sel.innerHTML = `
+          <option value="9989" ${curVal === '9989' ? 'selected' : ''}>9989</option>
+          <option value="8185" ${curVal === '8185' ? 'selected' : ''}>8185</option>
+          ${!isPreset ? `<option value="${escapeHtml(curVal)}" selected>${escapeHtml(curVal)}</option>` : ''}
+          <option value="__custom__">Enter Name...</option>
         `;
         btn.replaceWith(sel);
         sel.focus();
@@ -883,7 +1106,8 @@
           ? parsed.map((t, idx) => ({
               ...t,
               task: normalizeTask(t.task),
-              pnr: (t.pnr && String(t.pnr).trim()) ? String(t.pnr).trim() : `412345${String(6781 + idx).padStart(4, '0')}`
+              pnr: (t.pnr && String(t.pnr).trim()) ? String(t.pnr).trim() : `412345${String(6781 + idx).padStart(4, '0')}`,
+              bookedBy: (t.bookedBy && String(t.bookedBy).trim()) ? String(t.bookedBy).trim() : '9989'
             }))
           : structuredClone(SAMPLE_TICKETS);
       } else {
