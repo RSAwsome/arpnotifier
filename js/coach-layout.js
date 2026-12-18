@@ -388,14 +388,18 @@
         const mainTop = [s, s + 1, s + 2].filter(n => n <= maxSeats).map(n => berthTile(n, getBerthInfo('GR', n), highlightSet)).join('');
         const mainBot = [s + 6, s + 7, s + 8].filter(n => n <= maxSeats).map(n => berthTile(n, getBerthInfo('GR', n), highlightSet)).join('');
         const sideCol = [s + 3, s + 4, s + 5].filter(n => n <= maxSeats).map(n => berthTile(n, getBerthInfo('GR', n), highlightSet)).join('');
+        const bayEnd = Math.min(s + 8, maxSeats);
         html += `
-          <div class="tv-bay">
-            <div class="tv-bay-main">
-              <div class="tv-bay-row">${mainTop}</div>
-              <div class="tv-bay-row">${mainBot}</div>
+          <div class="tv-bay-wrap">
+            <div class="tv-bay-label"><span>Section ${b + 1}</span><span>Berths ${s}–${bayEnd}</span></div>
+            <div class="tv-bay">
+              <div class="tv-bay-main">
+                <div class="tv-bay-row">${mainTop}</div>
+                <div class="tv-bay-row">${mainBot}</div>
+              </div>
+              <div class="tv-bay-aisle">AISLE</div>
+              <div class="tv-bay-side">${sideCol}</div>
             </div>
-            <div class="tv-bay-aisle"></div>
-            <div class="tv-bay-side">${sideCol}</div>
           </div>
         `;
       }
@@ -410,14 +414,18 @@
         const mainTop = [s, s + 1, s + 2].filter(n => n <= maxSeats).map(n => berthTile(n, getBerthInfo(coachType, n), highlightSet)).join('');
         const mainBot = [s + 3, s + 4, s + 5].filter(n => n <= maxSeats).map(n => berthTile(n, getBerthInfo(coachType, n), highlightSet)).join('');
         const sideCol = [s + 6, s + 7].filter(n => n <= maxSeats).map(n => berthTile(n, getBerthInfo(coachType, n), highlightSet)).join('');
+        const bayEnd = Math.min(s + 7, maxSeats);
         html += `
-          <div class="tv-bay">
-            <div class="tv-bay-main">
-              <div class="tv-bay-row">${mainTop}</div>
-              <div class="tv-bay-row">${mainBot}</div>
+          <div class="tv-bay-wrap">
+            <div class="tv-bay-label"><span>Section ${b + 1}</span><span>${s}–${Math.min(s + 5, maxSeats)} | ${Math.min(s + 6, maxSeats)}${s + 7 <= maxSeats ? `–${bayEnd}` : ''}</span></div>
+            <div class="tv-bay">
+              <div class="tv-bay-main">
+                <div class="tv-bay-row">${mainTop}</div>
+                <div class="tv-bay-row">${mainBot}</div>
+              </div>
+              <div class="tv-bay-aisle">AISLE</div>
+              <div class="tv-bay-side">${sideCol}</div>
             </div>
-            <div class="tv-bay-aisle"></div>
-            <div class="tv-bay-side">${sideCol}</div>
           </div>
         `;
       }
@@ -432,14 +440,18 @@
         const mainTop = [s, s + 1].filter(n => n <= maxSeats).map(n => berthTile(n, getBerthInfo('2A', n), highlightSet)).join('');
         const mainBot = [s + 2, s + 3].filter(n => n <= maxSeats).map(n => berthTile(n, getBerthInfo('2A', n), highlightSet)).join('');
         const sideCol = [s + 4, s + 5].filter(n => n <= maxSeats).map(n => berthTile(n, getBerthInfo('2A', n), highlightSet)).join('');
+        const bayEnd = Math.min(s + 5, maxSeats);
         html += `
-          <div class="tv-bay">
-            <div class="tv-bay-main">
-              <div class="tv-bay-row tv-bay-row-2">${mainTop}</div>
-              <div class="tv-bay-row tv-bay-row-2">${mainBot}</div>
+          <div class="tv-bay-wrap">
+            <div class="tv-bay-label"><span>Section ${b + 1}</span><span>${s}–${Math.min(s + 3, maxSeats)} | ${Math.min(s + 4, maxSeats)}${s + 5 <= maxSeats ? `–${bayEnd}` : ''}</span></div>
+            <div class="tv-bay">
+              <div class="tv-bay-main">
+                <div class="tv-bay-row tv-bay-row-2">${mainTop}</div>
+                <div class="tv-bay-row tv-bay-row-2">${mainBot}</div>
+              </div>
+              <div class="tv-bay-aisle">AISLE</div>
+              <div class="tv-bay-side">${sideCol}</div>
             </div>
-            <div class="tv-bay-aisle"></div>
-            <div class="tv-bay-side">${sideCol}</div>
           </div>
         `;
       }
