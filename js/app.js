@@ -883,14 +883,18 @@ async function checkPNR() {
   const passengers = Array.isArray(p.PassengerStatus) ? p.PassengerStatus : [];
 
   const parsedPassengers = passengers.map((pass) => {
-    let coach = String(pass.Coach || '').trim().toUpperCase();
-    let seatNum = parseInt(pass.Berth || pass.SeatNumber || '', 10) || null;
+    const normFn = window.CoachLayout?.normalizeCoachCode || ((v) => String(v || '').toUpperCase().trim());
+    let coach = normFn(pass.Coach || pass.CurrentCoach || pass.BookingCoach || '');
+    let seatNum = parseInt(pass.Berth || pass.SeatNumber || pass.CurrentBerth || pass.BookingBerth || '', 10) || null;
     if (!coach || !seatNum) {
       const statusText = `${pass.CurrentStatus || ''} ${pass.BookingStatus || ''}`.toUpperCase();
-      const m = statusText.match(/\b([A-Z]{1,3}\d*)\s*[/\-\s]\s*(\d{1,3})\b/);
-      if (m && !/^(WL|RLWL|PQWL|GNWL|TQWL|RAC)$/i.test(m[1])) {
-        if (!coach) coach = m[1];
+      // Match patterns like CNF/S4/23/SL, CNF S4 23, S04/23, B2-45, H1,12
+      const matches = [...statusText.matchAll(/\b([A-Z]{1,3}\d{0,2})\s*[/\-,\s]\s*(\d{1,3})\b/g)];
+      for (const m of matches) {
+        if (/^(WL|RLWL|PQWL|GNWL|TQWL|RAC|CNF|RL|PQ|GN|TQ)$/i.test(m[1])) continue;
+        if (!coach) coach = normFn(m[1]);
         if (!seatNum) seatNum = parseInt(m[2], 10);
+        break;
       }
     }
     const coachInfo = coach && window.CoachLayout ? window.CoachLayout.classifyCoach(coach) : null;
@@ -909,7 +913,7 @@ async function checkPNR() {
       pnrCoachSet.add(coach);
       if (seatNum) {
         if (!pnrSeatsByCoach[coach]) pnrSeatsByCoach[coach] = [];
-        pnrSeatsByCoach[coach].push(seatNum);
+        if (!pnrSeatsByCoach[coach].includes(seatNum)) pnrSeatsByCoach[coach].push(seatNum);
       }
     }
   });
@@ -918,11 +922,23 @@ async function checkPNR() {
   AppState.pnrCoachSet = pnrCoachSet.size ? pnrCoachSet : null;
   AppState.pnrSeatsByCoach = Object.keys(pnrSeatsByCoach).length ? pnrSeatsByCoach : null;
   if (!AppState.currentTrainSchedule || String(AppState.currentTrainSchedule.train_number) !== String(trainNo)) {
-    AppState.currentTrainSchedule = { train_number: String(trainNo), train_name: trainName, stations: [] };
+    AppState.currentTrainSchedule = {
+      train_number: String(trainNo),
+      train_name: trainName,
+      coach_position: p.CoachPosition || p.coach_position || null,
+      stations: []
+    };
+  } else if (p.CoachPosition || p.coach_position) {
+    AppState.currentTrainSchedule.coach_position = p.CoachPosition || p.coach_position;
   }
   if (firstAssigned) {
     AppState.selectedCoachCode = firstAssigned.coach;
     AppState.highlightSeatNum = firstAssigned.seatNum || null;
+    document.getElementById('train-schedule-section')?.classList.remove('hidden');
+    const coachSec = document.getElementById('train-coach-section');
+    const toggleIcon = document.getElementById('coach-toggle-icon');
+    if (coachSec) coachSec.classList.remove('hidden');
+    if (toggleIcon) toggleIcon.textContent = '▲ Hide';
   }
   renderTrainCoachSection();
 
@@ -1841,6 +1857,12 @@ function viewPnrCoachLayout(coach, seat) {
   if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+function toggleRakeStyle(currentStyle) {
+  if (!AppState.currentTrainSchedule) return;
+  AppState.currentTrainSchedule.rake_style = currentStyle === 'LHB' ? 'ICF' : 'LHB';
+  renderTrainCoachSection();
+}
+
 function selectTrainCoach(code) {
   AppState.selectedCoachCode = code;
   AppState.highlightSeatNum = null;
@@ -1913,5 +1935,6 @@ window.selectTrainCoach = selectTrainCoach;
 window.selectCoachSeat = selectCoachSeat;
 window.findCoachAndSeat = findCoachAndSeat;
 window.viewPnrCoachLayout = viewPnrCoachLayout;
+window.toggleRakeStyle = toggleRakeStyle;
 window.setCalendarMode = setCalendarMode;
 window.jumpToSingleMonth = jumpToSingleMonth;

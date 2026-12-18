@@ -1,20 +1,20 @@
-const CACHE_NAME = 'arp-notifier-v3.1.1';
+const CACHE_NAME = 'arp-notifier-v3.1.2';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/main.css',
-  './css/themes.css',
-  './css/animations.css',
-  './js/app.js?v=3.1.1',
-  './js/firebase-config.js?v=3.1.1',
-  './js/arp-calculator.js?v=3.1.1',
-  './js/train-api.js?v=3.1.1',
-  './js/coach-layout.js?v=3.1.1',
-  './js/festivals.js?v=3.1.0',
-  './js/events-manager.js?v=3.1.0',
-  './js/ui-components.js?v=3.1.0',
-  './js/ticket-studio.js?v=3.1.0',
+  './css/main.css?v=3.1.2',
+  './css/themes.css?v=3.1.2',
+  './css/animations.css?v=3.1.2',
+  './js/app.js?v=3.1.2',
+  './js/firebase-config.js?v=3.1.2',
+  './js/arp-calculator.js?v=3.1.2',
+  './js/train-api.js?v=3.1.2',
+  './js/coach-layout.js?v=3.1.2',
+  './js/festivals.js?v=3.1.2',
+  './js/events-manager.js?v=3.1.2',
+  './js/ui-components.js?v=3.1.2',
+  './js/ticket-studio.js?v=3.1.2',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -48,8 +48,8 @@ self.addEventListener('fetch', (event) => {
   if (url.hostname.includes('confirmtkt') || url.hostname.includes('rail')) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Network-first for HTML and JS to ensure latest updates
-  if (url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname === '/' || url.pathname.endsWith('/arpnotifier/')) {
+  // Network-first for HTML, JS, and CSS to ensure latest updates
+  if (url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname === '/' || url.pathname.endsWith('/arpnotifier/')) {
     event.respondWith(
       fetch(event.request).then(response => {
         if (response && response.status === 200) {
