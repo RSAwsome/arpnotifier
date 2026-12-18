@@ -29,16 +29,8 @@
     ]
   };
 
-  const SAMPLE_TICKETS = [
-    { id: 't1', trNo: '18520', date: '2026-12-17', task: 'sell', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'RLWL', seat: '13', type: '-', pnr: '4123456781', train: 'Ltt vsk', bookedBy: '9989' },
-    { id: 't2', trNo: '18520', date: '2026-12-18', task: 'sell', src: 'Chz', dest: 'Ndd', name: 'Ramsai', price: '322', age: '22', coach: 'S2', seat: '2', type: 'Mb', pnr: '4123456782', train: 'Ltt vsk', bookedBy: '9989' },
-    { id: 't3', trNo: '18520', date: '2026-12-18', task: 'others', src: 'Chz', dest: 'Ndd', name: 'Surya', price: '322', age: '22', coach: 'S4', seat: '40', type: 'Su', pnr: '4123456783', train: 'Ltt vsk', bookedBy: '8185' },
-    { id: 't8', trNo: '17233', date: '2027-01-03', task: 'self', src: 'ndd', dest: 'chz', name: 'Ramsai', price: '307', age: '22', coach: 'S10', seat: '8', type: 'Su', pnr: '4123456784', train: 'Akpchz', bookedBy: '9989' },
-    { id: 't4', trNo: '12727', date: '2027-01-19', task: 'sell', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '347', age: '22', coach: 'Glwl', seat: '188', type: '-', pnr: '4123456785', train: 'Gdvri', bookedBy: '9989' },
-    { id: 't5', trNo: '12703', date: '2027-01-19', task: 'sell', src: 'ndd', dest: 'SC', name: 'Ramsai', price: '307', age: '22', coach: 'Rlwl', seat: '5', type: '-', pnr: '4123456786', train: 'vska', bookedBy: '8185' },
-    { id: 't6', trNo: '12734', date: '2027-01-22', task: 'self', src: 'Sc', dest: 'tpty', name: 'Ramsai', price: '442', age: '22', coach: 'S6', seat: '6', type: 'Ub', pnr: '4123456787', train: 'Nydri', bookedBy: '9989' },
-    { id: 't7', trNo: '17250', date: '2027-01-22', task: 'others', src: 'ndd', dest: 'Tpty', name: 'Ramsai', price: '342', age: '22', coach: 'S6', seat: '40', type: 'Su', pnr: '4123456788', train: 'cct', bookedBy: '8185' }
-  ];
+  // Tickets start empty unless saved in localStorage
+  const DEFAULT_TICKETS = [];
 
   const FULL_MONTH_NAMES = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -506,10 +498,13 @@
     if (sortLbl) sortLbl.textContent = colDisplayNames[sortState.key] || comboVal;
 
     if (rows.length === 0) {
+      const emptyMsg = tickets.length === 0
+        ? 'No tickets yet. Tap <strong>+ Add Ticket</strong> to add your first ticket.'
+        : 'No tickets match your current filters. Tap <strong>Reset Filters</strong> or <strong>+ Add Ticket</strong>.';
       tbody.innerHTML = `
         <tr>
           <td colspan="15" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
-            No tickets match your current filters. Tap <strong>Reset Filters</strong> or <strong>+ Add Ticket</strong>.
+            ${emptyMsg}
           </td>
         </tr>`;
       return;
@@ -1081,13 +1076,6 @@
       renderTicketsTable();
       notify(removed > 0 ? `Removed ${removed} past ticket(s) before ${todayISO}` : `All tickets are on or after ${todayISO}`, 'success');
     });
-
-    document.getElementById('btnResetSampleRows')?.addEventListener('click', () => {
-      tickets = structuredClone(SAMPLE_TICKETS);
-      saveTicketsToStorage();
-      renderTicketsTable();
-      notify('Restored 8 sample tickets', 'success');
-    });
   }
 
   function initTicketStudio() {
@@ -1109,12 +1097,12 @@
               pnr: (t.pnr && String(t.pnr).trim()) ? String(t.pnr).trim() : `412345${String(6781 + idx).padStart(4, '0')}`,
               bookedBy: (t.bookedBy && String(t.bookedBy).trim()) ? String(t.bookedBy).trim() : '9989'
             }))
-          : structuredClone(SAMPLE_TICKETS);
+          : structuredClone(DEFAULT_TICKETS);
       } else {
-        tickets = structuredClone(SAMPLE_TICKETS);
+        tickets = structuredClone(DEFAULT_TICKETS);
       }
     } catch (e) {
-      tickets = structuredClone(SAMPLE_TICKETS);
+      tickets = structuredClone(DEFAULT_TICKETS);
     }
 
     const tsEl = document.getElementById('previewTimeStamp');
