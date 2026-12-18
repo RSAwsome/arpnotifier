@@ -132,7 +132,7 @@
     return '';
   }
 
-  function parsePnrSeatInfo(pass) {
+  function parseSinglePassengerSeat(pass) {
     if (!pass) return { coach: '', seat: '', type: '-' };
     let coach = (pass.Coach || '').trim();
     let seat = (pass.Berth || '').toString().trim();
@@ -141,8 +141,9 @@
     if (!coach || !seat) {
       const status = String(pass.CurrentStatus || pass.BookingStatus || '').trim();
       const parts = status.split(/[\/\s]+/).filter(Boolean);
-      // e.g. CNF/S4/23 or RLWL/13
-      if (parts.length >= 3 && parts[0].toUpperCase() === 'CNF') {
+      const upper0 = (parts[0] || '').toUpperCase();
+      // e.g. CNF/S4/23, CONFIRM/S1/5, RAC/12, RLWL/13, GNWL/188, PQWL/4, TQWL/2, WL/5
+      if (parts.length >= 3 && (upper0 === 'CNF' || upper0 === 'CONFIRM' || upper0 === 'CONFIRMED')) {
         if (!coach) coach = parts[1];
         if (!seat) seat = parts[2];
       } else if (parts.length >= 2) {
@@ -153,6 +154,22 @@
       }
     }
     return { coach, seat, type };
+  }
+
+  function aggregatePnrPassengers(passengerList) {
+    if (!Array.isArray(passengerList) || passengerList.length === 0) {
+      return { coach: '', seat: '', type: '-' };
+    }
+    const parsed = passengerList.map(parseSinglePassengerSeat);
+    const uniqueCoaches = [...new Set(parsed.map(p => p.coach).filter(Boolean))];
+    const allSeats = parsed.map(p => p.seat).filter(Boolean);
+    const uniqueTypes = [...new Set(parsed.map(p => p.type).filter(t => t && t !== '-'))];
+
+    return {
+      coach: uniqueCoaches.length === 1 ? uniqueCoaches[0] : uniqueCoaches.join(','),
+      seat: allSeats.join(','),
+      type: uniqueTypes.length > 0 ? uniqueTypes.join(',') : '-'
+    };
   }
 
   async function fetchAndPrefillTicketFromPNR(pnrVal) {
@@ -192,8 +209,8 @@
     const trNo = (p.TrainNo || '').toString().trim();
     const trainName = (p.TrainName || '').trim();
     const price = (p.TicketFare || p.BookingFare || '').toString().trim();
-    const firstPass = Array.isArray(p.PassengerStatus) && p.PassengerStatus.length > 0 ? p.PassengerStatus[0] : null;
-    const seatInfo = parsePnrSeatInfo(firstPass);
+    const passList = Array.isArray(p.PassengerStatus) ? p.PassengerStatus : [];
+    const seatInfo = aggregatePnrPassengers(passList);
 
     const setVal = (id, v) => {
       const el = document.getElementById(id);
@@ -205,12 +222,17 @@
     setVal('addTicketSrcInput', src);
     setVal('addTicketDestInput', dest);
     setVal('addTicketPriceInput', price);
+    const taskSel = document.getElementById('addTicketTaskSelect');
+    if (taskSel && taskSel.value === 'sell' && price) {
+      setVal('addTicketSellPriceInput', price);
+    }
     setVal('addTicketCoachInput', seatInfo.coach);
     setVal('addTicketSeatInput', seatInfo.seat);
     setVal('addTicketTypeInput', seatInfo.type);
     setVal('addTicketTrainInput', trainName);
 
-    setStatus(`✅ Auto-filled from PNR (${trNo}${trainName ? ' • ' + trainName : ''}). Fill/edit remaining fields and Save.`, '#34d399');
+    const paxCount = passList.length || p.PassengerCount || 1;
+    setStatus(`✅ Auto-filled from PNR (${trNo}${trainName ? ' • ' + trainName : ''} • ${paxCount} pax). Review & Save.`, '#34d399');
     notify('PNR details auto-filled!', 'success');
   }
 
@@ -353,6 +375,7 @@
     } catch (e) {}
     const badge = document.getElementById('ticketCountBadge');
     if (badge) badge.textContent = `${tickets.length} Ticket${tickets.length === 1 ? '' : 's'}`;
+    renderAnalyticsCharts();
   }
 
   function isWaitlistCoach(coach) {
@@ -405,7 +428,7 @@
       const tTask = normalizeTask(t.task);
       if (q) {
         const humanSub = formatISOToHumanSublabel(t.date);
-        const hay = [t.trNo, t.date, tTask, humanSub, t.src, t.dest, t.name, t.price, t.age, t.coach, t.seat, t.type, t.pnr, t.train, t.bookedBy]
+        const hay = [t.trNo, t.date, tTask, humanSub, t.src, t.dest, t.name, t.price, t.sellPrice, t.age, t.coach, t.seat, t.type, t.pnr, t.train, t.bookedBy]
           .join(' ')
           .toLowerCase();
         if (!hay.includes(q)) return false;
@@ -435,7 +458,7 @@
       return true;
     });
 
-    const numericCols = new Set(['price', 'age', 'seat', 'trNo']);
+    const numericCols = new Set(['price', 'sellPrice', 'age', 'seat', 'trNo']);
     const { key, dir } = sortState;
     const mult = dir === 'asc' ? 1 : -1;
 
@@ -486,6 +509,7 @@
       dest: `Dest (${sortState.dir.toUpperCase()})`,
       name: `Name (${sortState.dir.toUpperCase()})`,
       price: `Price (${sortState.dir.toUpperCase()})`,
+      sellPrice: `SellPrice (${sortState.dir.toUpperCase()})`,
       age: `Age (${sortState.dir.toUpperCase()})`,
       coach: `Coach (${sortState.dir.toUpperCase()})`,
       seat: `Seat (${sortState.dir.toUpperCase()})`,
@@ -503,18 +527,18 @@
         : 'No tickets match your current filters. Tap <strong>Reset Filters</strong> or <strong>+ Add Ticket</strong>.';
       tbody.innerHTML = `
         <tr>
-          <td colspan="15" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
+          <td colspan="16" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
             ${emptyMsg}
           </td>
         </tr>`;
       return;
     }
 
-    const middleCols = ['src', 'dest', 'name', 'price', 'age', 'coach', 'seat', 'type'];
+    const middleCols = ['src', 'dest', 'name', 'price', 'sellPrice', 'age', 'coach', 'seat', 'type'];
 
     const renderEditableCell = (ticket, col) => {
       const val = ticket[col] ?? '';
-      const isMono = ['price', 'seat', 'trNo', 'age'].includes(col);
+      const isMono = ['price', 'sellPrice', 'seat', 'trNo', 'age'].includes(col);
       if (col === 'coach') {
         const wl = isWaitlistCoach(ticket.coach);
         const coachClass = wl ? 'tas-coach-wl' : 'tas-coach-cnf';
@@ -522,6 +546,21 @@
           <td>
             <span contenteditable="true" spellcheck="false" data-id="${escapeHtml(ticket.id)}" data-col="${col}"
               class="editable-cell tas-editable ${coachClass}" style="border-radius:6px;padding:3px 7px;">${escapeHtml(val)}</span>
+          </td>`;
+      }
+      if (col === 'sellPrice') {
+        const pNum = parseFloat(ticket.price);
+        const sNum = parseFloat(val);
+        let extraStyle = 'color:var(--text-muted);';
+        if (!isNaN(pNum) && !isNaN(sNum)) {
+          if (sNum > pNum) extraStyle = 'color:#34d399;font-weight:700;';
+          else if (sNum < pNum) extraStyle = 'color:#f87171;font-weight:700;';
+          else extraStyle = 'color:var(--text-primary);font-weight:600;';
+        }
+        return `
+          <td>
+            <div contenteditable="true" spellcheck="false" data-id="${escapeHtml(ticket.id)}" data-col="${col}"
+              class="editable-cell tas-editable font-mono" style="${extraStyle}">${escapeHtml(val || 'NA')}</div>
           </td>`;
       }
       return `
@@ -601,6 +640,154 @@
           </td>
         </tr>`;
     }).join('');
+  }
+
+  /* ── Tab 6: Money Analytics & SVG Pie Charts ── */
+  function renderSvgPieChart(containerId, slices, centerTitle, centerSub, emptyMsg) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    const validSlices = slices.filter(s => s.value > 0);
+    const total = validSlices.reduce((sum, s) => sum + s.value, 0);
+
+    if (total <= 0) {
+      container.innerHTML = `
+        <div style="position:relative;width:160px;height:160px;display:flex;align-items:center;justify-content:center;">
+          <svg class="tas-pie-svg" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="18"></circle>
+          </svg>
+          <div style="position:absolute;text-align:center;">
+            <p class="text-base font-black text-muted">₹0</p>
+            <p class="text-xs text-muted">${escapeHtml(centerSub)}</p>
+          </div>
+        </div>
+        <p class="text-xs text-muted text-center">${escapeHtml(emptyMsg)}</p>`;
+      return;
+    }
+
+    const r = 38;
+    const circumference = 2 * Math.PI * r;
+    let cumulative = 0;
+
+    const circlesHtml = validSlices.map(slice => {
+      const pct = slice.value / total;
+      const dashLen = pct * circumference;
+      const dashOffset = -cumulative * circumference;
+      cumulative += pct;
+      return `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${slice.color}" stroke-width="18"
+        stroke-dasharray="${dashLen} ${circumference}" stroke-dashoffset="${dashOffset}"></circle>`;
+    }).join('');
+
+    const legendHtml = validSlices.map(slice => {
+      const pctText = ((slice.value / total) * 100).toFixed(1);
+      return `
+        <div class="tas-legend-item">
+          <div class="row row-gap-sm" style="align-items:center;min-width:0;">
+            <span class="tas-legend-dot" style="background:${slice.color};"></span>
+            <span class="text-primary font-semibold" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(slice.label)}</span>
+          </div>
+          <span class="font-mono font-bold text-primary" style="flex-shrink:0;">₹${Math.round(slice.value).toLocaleString('en-IN')} <span class="text-muted" style="font-weight:400;">(${pctText}%)</span></span>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = `
+      <div style="position:relative;width:170px;height:170px;display:flex;align-items:center;justify-content:center;">
+        <svg class="tas-pie-svg" viewBox="0 0 100 100">
+          ${circlesHtml}
+        </svg>
+        <div style="position:absolute;text-align:center;pointer-events:none;">
+          <p class="text-base font-black text-primary">${escapeHtml(centerTitle)}</p>
+          <p class="text-xs text-muted">${escapeHtml(centerSub)}</p>
+        </div>
+      </div>
+      <div class="tas-legend-list">${legendHtml}</div>`;
+  }
+
+  function renderAnalyticsCharts() {
+    let spentSell = 0, spentSelf = 0, spentOthers = 0;
+    let countSell = 0, countSelf = 0, countOthers = 0;
+    const profitItems = [];
+    const wastedItems = [];
+
+    tickets.forEach(t => {
+      const price = parseFloat(t.price);
+      const sellPrice = parseFloat(t.sellPrice);
+      const taskVal = normalizeTask(t.task);
+
+      if (!isNaN(price) && price > 0) {
+        if (taskVal === 'sell') { spentSell += price; countSell++; }
+        else if (taskVal === 'self') { spentSelf += price; countSelf++; }
+        else { spentOthers += price; countOthers++; }
+      }
+
+      if (!isNaN(price) && !isNaN(sellPrice)) {
+        const label = `${t.trNo || t.train || 'Ticket'} (${t.src || ''}→${t.dest || ''})`;
+        if (sellPrice > price) {
+          profitItems.push({ label, value: sellPrice - price });
+        } else if (sellPrice < price) {
+          wastedItems.push({ label, value: price - sellPrice });
+        }
+      }
+    });
+
+    const totalSpent = spentSell + spentSelf + spentOthers;
+    const totalProfit = profitItems.reduce((s, x) => s + x.value, 0);
+    const totalWasted = wastedItems.reduce((s, x) => s + x.value, 0);
+    const netPL = totalProfit - totalWasted;
+
+    const kpiSpent = document.getElementById('kpi-total-spent');
+    const kpiProfit = document.getElementById('kpi-total-profit');
+    const kpiWasted = document.getElementById('kpi-total-wasted');
+    const kpiNet = document.getElementById('kpi-net-pl');
+
+    if (kpiSpent) kpiSpent.textContent = `₹${Math.round(totalSpent).toLocaleString('en-IN')}`;
+    if (kpiProfit) kpiProfit.textContent = `+₹${Math.round(totalProfit).toLocaleString('en-IN')}`;
+    if (kpiWasted) kpiWasted.textContent = `-₹${Math.round(totalWasted).toLocaleString('en-IN')}`;
+    if (kpiNet) {
+      kpiNet.textContent = `${netPL >= 0 ? '+' : '-'}₹${Math.abs(Math.round(netPL)).toLocaleString('en-IN')}`;
+      kpiNet.style.color = netPL >= 0 ? '#34d399' : '#f87171';
+    }
+
+    // 1. Money Spent Pie Chart (Sell / Self / Others)
+    renderSvgPieChart(
+      'chart-spent-container',
+      [
+        { label: `Sell (${countSell})`, value: spentSell, color: '#ef4444' },
+        { label: `Self (${countSelf})`, value: spentSelf, color: '#10b981' },
+        { label: `Others (${countOthers})`, value: spentOthers, color: '#f97316' }
+      ],
+      `₹${Math.round(totalSpent).toLocaleString('en-IN')}`,
+      'Total Spent',
+      'Add tickets with Price to see Money Spent breakdown.'
+    );
+
+    // 2. Money Earned Pie Chart (Accumulated Profits where SellPrice > Price)
+    const profitColors = ['#10b981', '#34d399', '#059669', '#6ee7b7', '#22c55e', '#14b8a6'];
+    const profitSlices = profitItems.map((item, i) => ({
+      ...item,
+      color: profitColors[i % profitColors.length]
+    }));
+    renderSvgPieChart(
+      'chart-earned-container',
+      profitSlices,
+      `+₹${Math.round(totalProfit).toLocaleString('en-IN')}`,
+      `${profitItems.length} Profitable`,
+      'No profits yet (set SellPrice > Price on sold tickets).'
+    );
+
+    // 3. Money Got Wasted Pie Chart (Accumulated Losses where SellPrice < Price)
+    const wasteColors = ['#ef4444', '#f87171', '#dc2626', '#fb923c', '#f97316', '#e11d48'];
+    const wasteSlices = wastedItems.map((item, i) => ({
+      ...item,
+      color: wasteColors[i % wasteColors.length]
+    }));
+    renderSvgPieChart(
+      'chart-wasted-container',
+      wasteSlices,
+      `-₹${Math.round(totalWasted).toLocaleString('en-IN')}`,
+      `${wastedItems.length} Loss(es)`,
+      'Zero wasted money (no tickets with SellPrice < Price).'
+    );
   }
 
   function useTicketInGenerator(ticketId) {
@@ -760,9 +947,29 @@
     if (addDateInput) addDateInput.value = getTodayISODate();
 
     const pnrAddInput = document.getElementById('addTicketPnrInput');
+    const taskAddSelect = document.getElementById('addTicketTaskSelect');
+    const priceAddInput = document.getElementById('addTicketPriceInput');
+    const sellPriceAddInput = document.getElementById('addTicketSellPriceInput');
     const bookedBySelect = document.getElementById('addTicketBookedBySelect');
     const bookedByCustomGroup = document.getElementById('addTicketBookedByCustomGroup');
     const bookedByCustomInput = document.getElementById('addTicketBookedByCustom');
+
+    const syncAddSellPriceDefault = () => {
+      if (!taskAddSelect || !sellPriceAddInput) return;
+      const tVal = normalizeTask(taskAddSelect.value);
+      if (tVal === 'sell') {
+        sellPriceAddInput.value = (priceAddInput?.value || '').trim() || 'NA';
+      } else {
+        sellPriceAddInput.value = 'NA';
+      }
+    };
+
+    taskAddSelect?.addEventListener('change', syncAddSellPriceDefault);
+    priceAddInput?.addEventListener('input', () => {
+      if (taskAddSelect && normalizeTask(taskAddSelect.value) === 'sell' && sellPriceAddInput) {
+        sellPriceAddInput.value = priceAddInput.value.trim() || 'NA';
+      }
+    });
 
     document.getElementById('btnToggleAddForm')?.addEventListener('click', () => {
       addForm?.classList.toggle('hidden');
@@ -811,15 +1018,23 @@
       const customBooked = (fd.get('bookedByCustom') || '').toString().trim();
       const bookedByVal = (selBooked === '__custom__' ? customBooked : selBooked) || '9989';
 
+      const taskVal = normalizeTask(fd.get('task'));
+      const priceVal = (fd.get('price') || '').toString().trim();
+      const rawSell = (fd.get('sellPrice') || '').toString().trim();
+      const sellPriceVal = rawSell && rawSell.toUpperCase() !== 'NA'
+        ? rawSell
+        : (taskVal === 'sell' ? (priceVal || 'NA') : 'NA');
+
       const newTicket = {
         id: 't_' + Date.now(),
         trNo: (fd.get('trNo') || '').toString().trim(),
         date: (fd.get('date') || getTodayISODate()).toString().trim(),
-        task: normalizeTask(fd.get('task')),
+        task: taskVal,
         src: (fd.get('src') || '').toString().trim(),
         dest: (fd.get('dest') || '').toString().trim(),
         name: (fd.get('name') || '').toString().trim(),
-        price: (fd.get('price') || '').toString().trim(),
+        price: priceVal,
+        sellPrice: sellPriceVal,
         age: (fd.get('age') || '').toString().trim(),
         coach: (fd.get('coach') || '').toString().trim(),
         seat: (fd.get('seat') || '').toString().trim(),
@@ -833,6 +1048,7 @@
       renderTicketsTable();
       addForm.reset();
       if (addDateInput) addDateInput.value = getTodayISODate();
+      if (sellPriceAddInput) sellPriceAddInput.value = 'NA';
       bookedByCustomGroup?.classList.add('hidden');
       document.getElementById('addTicketPnrStatus')?.classList.add('hidden');
       addForm.classList.add('hidden');
@@ -848,6 +1064,13 @@
         const ticket = tickets.find(t => t.id === id);
         if (ticket) {
           ticket.task = newTask;
+          if (newTask === 'sell') {
+            if (!ticket.sellPrice || ticket.sellPrice === 'NA') {
+              ticket.sellPrice = ticket.price || 'NA';
+            }
+          } else {
+            ticket.sellPrice = 'NA';
+          }
           saveTicketsToStorage();
           renderTicketsTable();
           notify(`Task updated to ${newTask.toUpperCase()}`, 'success');
@@ -920,7 +1143,7 @@
       if (ticket && ticket[col] !== newVal) {
         ticket[col] = newVal;
         saveTicketsToStorage();
-        if (['coach', 'name', 'src', 'dest'].includes(col)) {
+        if (['coach', 'name', 'src', 'dest', 'price', 'sellPrice'].includes(col)) {
           renderTicketsTable();
         }
         notify('Saved edit', 'success');
@@ -1076,6 +1299,9 @@
       renderTicketsTable();
       notify(removed > 0 ? `Removed ${removed} past ticket(s) before ${todayISO}` : `All tickets are on or after ${todayISO}`, 'success');
     });
+    document.querySelector('.nav-item[data-tab="analytics"]')?.addEventListener('click', () => {
+      renderAnalyticsCharts();
+    });
   }
 
   function initTicketStudio() {
@@ -1091,12 +1317,19 @@
       if (savedTickets) {
         const parsed = JSON.parse(savedTickets);
         tickets = Array.isArray(parsed)
-          ? parsed.map((t, idx) => ({
-              ...t,
-              task: normalizeTask(t.task),
-              pnr: (t.pnr && String(t.pnr).trim()) ? String(t.pnr).trim() : `412345${String(6781 + idx).padStart(4, '0')}`,
-              bookedBy: (t.bookedBy && String(t.bookedBy).trim()) ? String(t.bookedBy).trim() : '9989'
-            }))
+          ? parsed.map((t, idx) => {
+              const tTask = normalizeTask(t.task);
+              const existingSell = (t.sellPrice !== undefined && t.sellPrice !== null && String(t.sellPrice).trim() !== '')
+                ? String(t.sellPrice).trim()
+                : (tTask === 'sell' ? (String(t.price || '').trim() || 'NA') : 'NA');
+              return {
+                ...t,
+                task: tTask,
+                sellPrice: existingSell,
+                pnr: (t.pnr && String(t.pnr).trim()) ? String(t.pnr).trim() : `412345${String(6781 + idx).padStart(4, '0')}`,
+                bookedBy: (t.bookedBy && String(t.bookedBy).trim()) ? String(t.bookedBy).trim() : '9989'
+              };
+            })
           : structuredClone(DEFAULT_TICKETS);
       } else {
         tickets = structuredClone(DEFAULT_TICKETS);
@@ -1114,9 +1347,10 @@
     updateGeneratorPreview();
     saveTicketsToStorage();
     renderTicketsTable();
+    renderAnalyticsCharts();
     bindEvents();
   }
 
-  window.TicketStudio = { init: initTicketStudio, renderTicketsTable };
+  window.TicketStudio = { init: initTicketStudio, renderTicketsTable, renderAnalyticsCharts, aggregatePnrPassengers };
   window.addEventListener('DOMContentLoaded', initTicketStudio);
 })();

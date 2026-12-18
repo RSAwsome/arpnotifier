@@ -1122,14 +1122,15 @@ select.input-field {
   }
 }
 
-/* ── 5-Tab Bottom Nav Mobile Fit (Samsung S24+ / 360px-480px) ── */
+/* ── 6-Tab Bottom Nav Mobile Fit (Samsung S24+ / 360px-480px) ── */
 @media screen and (max-width: 480px) {
   .nav-item {
-    padding: 4px 2px;
+    padding: 4px 1px;
     gap: 2px;
+    min-width: 0;
   }
-  .nav-icon { font-size: 19px; }
-  .nav-label { font-size: 9.5px; letter-spacing: 0; }
+  .nav-icon { font-size: 18px; }
+  .nav-label { font-size: 9px; letter-spacing: 0; }
 }
 
 /* ── Ticket Template Studio & Tracker (Standalone Tabs 4 & 5) ── */
@@ -1447,4 +1448,58 @@ select.input-field {
 .tas-copy-btn:hover {
   background: var(--accent-dim);
   transform: scale(1.06);
+}
+
+/* ── Money Analytics Tab (3 Pie Charts) ── */
+.tas-charts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media screen and (min-width: 900px) {
+  .tas-charts-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.tas-pie-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.tas-pie-svg {
+  width: 170px;
+  height: 170px;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.25));
+}
+
+.tas-legend-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tas-legend-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--glass-border);
+  font-size: 12px;
+}
+
+.tas-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
 }

@@ -865,6 +865,10 @@
                   <input id="addTicketPriceInput" name="price" type="text" required placeholder="322" class="input-field font-mono" style="padding:8px;font-size:12px;" />
                 </div>
                 <div class="input-group">
+                  <label class="input-label" for="addTicketSellPriceInput">SellPrice</label>
+                  <input id="addTicketSellPriceInput" name="sellPrice" type="text" value="NA" placeholder="NA or amount" class="input-field font-mono" style="padding:8px;font-size:12px;" />
+                </div>
+                <div class="input-group">
                   <label class="input-label">Age *</label>
                   <input id="addTicketAgeInput" name="age" type="text" required placeholder="22" class="input-field font-mono" style="padding:8px;font-size:12px;" />
                 </div>
@@ -959,6 +963,8 @@
                   <option value="name:asc">Passenger (A → Z)</option>
                   <option value="price:asc">Price — Low to High</option>
                   <option value="price:desc">Price — High to Low</option>
+                  <option value="sellPrice:asc">SellPrice — Low to High</option>
+                  <option value="sellPrice:desc">SellPrice — High to Low</option>
                   <option value="src:asc">Source (A → Z)</option>
                   <option value="dest:asc">Destination (A → Z)</option>
                   <option value="coach:asc">Coach (A → Z)</option>
@@ -999,6 +1005,7 @@
                   <th data-sort="dest">Dest <span class="sort-ind"></span></th>
                   <th data-sort="name">Name <span class="sort-ind"></span></th>
                   <th data-sort="price">Price <span class="sort-ind"></span></th>
+                  <th data-sort="sellPrice">SellPrice <span class="sort-ind"></span></th>
                   <th data-sort="age">Age <span class="sort-ind"></span></th>
                   <th data-sort="coach">Coach <span class="sort-ind"></span></th>
                   <th data-sort="seat">Seat <span class="sort-ind"></span></th>
@@ -1016,6 +1023,81 @@
       </div>
     </div>
 
+    <!-- ─── TAB 6: MONEY ANALYTICS & PIE CHARTS (STANDALONE) ─── -->
+    <div id="tab-analytics" class="tab-panel" role="tabpanel">
+      <div class="tas-shell stack stack-md">
+        <div class="hero-card" style="padding:16px 18px;">
+          <div class="hero-content">
+            <div class="row row-between mb-1">
+              <span class="text-xs font-semibold uppercase tracking-wide" style="opacity:0.8;">📊 Ticket Money Analytics</span>
+              <span class="badge" style="background:rgba(255,255,255,0.2);color:white;font-size:10px;">LIVE CHARTS</span>
+            </div>
+            <p class="text-xl font-black tracking-tight">Spent, Earned &amp; Wasted Breakdown</p>
+            <p class="text-xs mt-1" style="opacity:0.85;">Auto-calculated from your Tickets Tracker (Price vs SellPrice)</p>
+          </div>
+        </div>
+
+        <!-- KPI Summary Row -->
+        <div class="stats-row" id="money-kpi-row">
+          <div class="stat-card glass-card" style="border-left:3px solid var(--accent);">
+            <div class="card-content">
+              <div class="stat-icon">💳</div>
+              <div class="stat-value text-accent" style="font-size:20px;" id="kpi-total-spent">₹0</div>
+              <div class="stat-label">Total Spent</div>
+            </div>
+          </div>
+          <div class="stat-card glass-card" style="border-left:3px solid #10b981;">
+            <div class="card-content">
+              <div class="stat-icon">📈</div>
+              <div class="stat-value" style="font-size:20px;color:#34d399;" id="kpi-total-profit">₹0</div>
+              <div class="stat-label">Money Earned</div>
+            </div>
+          </div>
+          <div class="stat-card glass-card" style="border-left:3px solid #ef4444;">
+            <div class="card-content">
+              <div class="stat-icon">📉</div>
+              <div class="stat-value" style="font-size:20px;color:#f87171;" id="kpi-total-wasted">₹0</div>
+              <div class="stat-label">Money Wasted</div>
+            </div>
+          </div>
+          <div class="stat-card glass-card" style="border-left:3px solid #fbbf24;">
+            <div class="card-content">
+              <div class="stat-icon">⚖️</div>
+              <div class="stat-value" style="font-size:20px;color:#fbbf24;" id="kpi-net-pl">₹0</div>
+              <div class="stat-label">Net Profit/Loss</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 Pie Charts Grid -->
+        <div class="tas-charts-grid">
+          <!-- Pie 1: Money Spent by Category -->
+          <div class="glass-card">
+            <div class="card-content">
+              <div class="section-pill mb-2">💳 1. Money Spent (Sell / Self / Others)</div>
+              <div id="chart-spent-container" class="tas-pie-wrap"></div>
+            </div>
+          </div>
+
+          <!-- Pie 2: Money Earned (SellPrice > Price) -->
+          <div class="glass-card">
+            <div class="card-content">
+              <div class="section-pill mb-2">📈 2. Money Earned (SellPrice &gt; Price)</div>
+              <div id="chart-earned-container" class="tas-pie-wrap"></div>
+            </div>
+          </div>
+
+          <!-- Pie 3: Money Got Wasted (SellPrice < Price) -->
+          <div class="glass-card">
+            <div class="card-content">
+              <div class="section-pill mb-2">📉 3. Money Wasted (SellPrice &lt; Price)</div>
+              <div id="chart-wasted-container" class="tas-pie-wrap"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </main>
 
   <!-- ═══ BOTTOM NAV BAR ═══ -->
@@ -1024,7 +1106,7 @@
       <button class="nav-item active" data-tab="dashboard" aria-label="Dashboard" role="tab">
         <div class="nav-pill"></div>
         <span class="nav-icon">🏠</span>
-        <span class="nav-label">Dashboard</span>
+        <span class="nav-label">Home</span>
       </button>
       <button class="nav-item" data-tab="trains" aria-label="Trains" role="tab">
         <div class="nav-pill"></div>
@@ -1045,6 +1127,11 @@
         <div class="nav-pill"></div>
         <span class="nav-icon">🗂️</span>
         <span class="nav-label">Tickets</span>
+      </button>
+      <button class="nav-item" data-tab="analytics" aria-label="Money" role="tab">
+        <div class="nav-pill"></div>
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">Money</span>
       </button>
     </div>
   </nav>
@@ -1207,14 +1294,14 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=2.9.0"></script>
-<script src="js/festivals.js?v=2.9.0"></script>
-<script src="js/firebase-config.js?v=2.9.0"></script>
-<script src="js/train-api.js?v=2.9.0"></script>
-<script src="js/events-manager.js?v=2.9.0"></script>
-<script src="js/ui-components.js?v=2.9.0"></script>
-<script src="js/app.js?v=2.9.0"></script>
-<script src="js/ticket-studio.js?v=2.9.0"></script>
+<script src="js/arp-calculator.js?v=3.0.0"></script>
+<script src="js/festivals.js?v=3.0.0"></script>
+<script src="js/firebase-config.js?v=3.0.0"></script>
+<script src="js/train-api.js?v=3.0.0"></script>
+<script src="js/events-manager.js?v=3.0.0"></script>
+<script src="js/ui-components.js?v=3.0.0"></script>
+<script src="js/app.js?v=3.0.0"></script>
+<script src="js/ticket-studio.js?v=3.0.0"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──
