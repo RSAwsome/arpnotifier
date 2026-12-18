@@ -460,6 +460,19 @@
             <!-- Dynamically rendered by JS -->
           </div>
 
+          <!-- Coach Position Rake & Glossy Seat Layout (RailOne / WhereIsMyTrain style) -->
+          <div class="glass-card" id="train-coach-card">
+            <div class="card-content">
+              <div class="row row-between" style="cursor:pointer;" id="toggle-coach-btn">
+                <div class="section-pill mb-0">🚆 Coach Position &amp; Seat Layout</div>
+                <span id="coach-toggle-icon" class="text-xs text-muted font-bold">▲ Hide</span>
+              </div>
+              <div id="train-coach-section" class="mt-3">
+                <!-- Dynamically rendered by CoachLayout -->
+              </div>
+            </div>
+          </div>
+
           <!-- Collapsible Complete Route Timeline -->
           <div class="glass-card">
             <div class="card-content">
@@ -1074,7 +1087,10 @@
           <!-- Pie 1: Money Spent by Category -->
           <div class="glass-card">
             <div class="card-content">
-              <div class="section-pill mb-2">💳 1. Money Spent (Sell / Self / Others)</div>
+              <div class="row row-between mb-2" style="gap:6px;">
+                <div class="section-pill mb-0">💳 1. Money Spent</div>
+                <button type="button" id="btn-logs-spent" class="btn btn-glass btn-sm" style="padding:4px 9px;font-size:11px;">📋 View Logs</button>
+              </div>
               <div id="chart-spent-container" class="tas-pie-wrap"></div>
             </div>
           </div>
@@ -1082,7 +1098,10 @@
           <!-- Pie 2: Money Earned (SellPrice > Price) -->
           <div class="glass-card">
             <div class="card-content">
-              <div class="section-pill mb-2">📈 2. Money Earned (SellPrice &gt; Price)</div>
+              <div class="row row-between mb-2" style="gap:6px;">
+                <div class="section-pill mb-0">📈 2. Money Earned</div>
+                <button type="button" id="btn-logs-earned" class="btn btn-glass btn-sm" style="padding:4px 9px;font-size:11px;">📋 View Logs</button>
+              </div>
               <div id="chart-earned-container" class="tas-pie-wrap"></div>
             </div>
           </div>
@@ -1090,7 +1109,10 @@
           <!-- Pie 3: Money Got Wasted (SellPrice < Price) -->
           <div class="glass-card">
             <div class="card-content">
-              <div class="section-pill mb-2">📉 3. Money Wasted (SellPrice &lt; Price)</div>
+              <div class="row row-between mb-2" style="gap:6px;">
+                <div class="section-pill mb-0">📉 3. Money Wasted</div>
+                <button type="button" id="btn-logs-wasted" class="btn btn-glass btn-sm" style="padding:4px 9px;font-size:11px;">📋 View Logs</button>
+              </div>
               <div id="chart-wasted-container" class="tas-pie-wrap"></div>
             </div>
           </div>
@@ -1233,6 +1255,21 @@
     </div>
   </div>
 
+  <!-- Money Logs Modal (Accumulated Ledger Logs per Section) -->
+  <div id="money-logs-modal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="row row-between mb-2">
+        <div>
+          <h2 class="text-lg font-bold" id="money-logs-title">📋 Money Logs</h2>
+          <p class="text-xs text-muted" id="money-logs-subtitle">Retained even after deleting tickets</p>
+        </div>
+        <button class="icon-btn" onclick="UI.closeModal('money-logs-modal')" aria-label="Close">✕</button>
+      </div>
+      <div id="money-logs-list" class="stack stack-sm mt-3" style="max-height:58vh;overflow-y:auto;padding-right:2px;"></div>
+    </div>
+  </div>
+
   <!-- Settings Modal -->
   <div id="settings-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-sheet">
@@ -1294,14 +1331,15 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=3.0.0"></script>
-<script src="js/festivals.js?v=3.0.0"></script>
-<script src="js/firebase-config.js?v=3.0.0"></script>
-<script src="js/train-api.js?v=3.0.0"></script>
-<script src="js/events-manager.js?v=3.0.0"></script>
-<script src="js/ui-components.js?v=3.0.0"></script>
-<script src="js/app.js?v=3.0.0"></script>
-<script src="js/ticket-studio.js?v=3.0.0"></script>
+<script src="js/arp-calculator.js?v=3.1.0"></script>
+<script src="js/festivals.js?v=3.1.0"></script>
+<script src="js/firebase-config.js?v=3.1.0"></script>
+<script src="js/train-api.js?v=3.1.0"></script>
+<script src="js/coach-layout.js?v=3.1.0"></script>
+<script src="js/events-manager.js?v=3.1.0"></script>
+<script src="js/ui-components.js?v=3.1.0"></script>
+<script src="js/app.js?v=3.1.0"></script>
+<script src="js/ticket-studio.js?v=3.1.0"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

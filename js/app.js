@@ -275,6 +275,7 @@ function setupTrainTab() {
   const boardingDateInput = document.getElementById('train-boarding-date');
   const pnrForm = document.getElementById('pnr-form');
   const toggleRouteBtn = document.getElementById('toggle-route-btn');
+  const toggleCoachBtn = document.getElementById('toggle-coach-btn');
 
   if (trainForm && !trainForm.dataset.setup) {
     trainForm.dataset.setup = '1';
@@ -324,6 +325,16 @@ function setupTrainTab() {
       const toggleIcon = document.getElementById('route-toggle-icon');
       if (routeList) {
         const isHidden = routeList.classList.toggle('hidden');
+        if (toggleIcon) toggleIcon.textContent = isHidden ? '▼ Show' : '▲ Hide';
+      }
+    });
+
+    // Toggle coach & seat layout
+    toggleCoachBtn?.addEventListener('click', () => {
+      const coachSec = document.getElementById('train-coach-section');
+      const toggleIcon = document.getElementById('coach-toggle-icon');
+      if (coachSec) {
+        const isHidden = coachSec.classList.toggle('hidden');
         if (toggleIcon) toggleIcon.textContent = isHidden ? '▼ Show' : '▲ Hide';
       }
     });
@@ -442,8 +453,11 @@ async function fetchAndDisplayTrainSchedule(trainNumber) {
     }
   }
 
-  // Populate Route Timeline
+  // Populate Route Timeline & Coach Layout
   renderTrainFullRoute(trainData.stations, selectEl?.value);
+  AppState.selectedCoachCode = null;
+  AppState.highlightSeatNum = null;
+  renderTrainCoachSection();
 
   // Show schedule section and calculate ARP
   scheduleSection?.classList.remove('hidden');
@@ -1732,6 +1746,77 @@ function setupSettingsModal() {
   });
 }
 
+function renderTrainCoachSection() {
+  const container = document.getElementById('train-coach-section');
+  if (!container || !window.CoachLayout || !AppState.currentTrainSchedule) return;
+  container.innerHTML = window.CoachLayout.renderCoachSection(
+    AppState.currentTrainSchedule,
+    AppState.selectedCoachCode,
+    AppState.highlightSeatNum
+  );
+  const input = document.getElementById('coach-seat-finder-input');
+  if (input && !input.dataset.boundEnter) {
+    input.dataset.boundEnter = '1';
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        findCoachAndSeat();
+      }
+    });
+  }
+}
+
+function selectTrainCoach(code) {
+  AppState.selectedCoachCode = code;
+  AppState.highlightSeatNum = null;
+  renderTrainCoachSection();
+}
+
+function selectCoachSeat(seatNum) {
+  const num = parseInt(seatNum, 10);
+  if (!num) return;
+  AppState.highlightSeatNum = AppState.highlightSeatNum === num ? null : num;
+  renderTrainCoachSection();
+}
+
+function findCoachAndSeat() {
+  const input = document.getElementById('coach-seat-finder-input');
+  const raw = (input?.value || '').trim().toUpperCase();
+  if (!raw) {
+    UI.toast('Enter coach & seat (e.g. S4 23 or B2/45)', 'warning');
+    return;
+  }
+  const parts = raw.split(/[\s,/\\-]+/).filter(Boolean);
+  let coachQuery = null;
+  let seatQuery = null;
+
+  for (const p of parts) {
+    if (/^\d+$/.test(p) && seatQuery === null) {
+      seatQuery = parseInt(p, 10);
+    } else if (/^[A-Z]+\d*[A-Z]*$/.test(p) && coachQuery === null) {
+      coachQuery = p;
+    }
+  }
+
+  if (coachQuery) {
+    AppState.selectedCoachCode = coachQuery;
+  }
+  if (seatQuery !== null) {
+    AppState.highlightSeatNum = seatQuery;
+  } else if (coachQuery) {
+    AppState.highlightSeatNum = null;
+  }
+
+  renderTrainCoachSection();
+
+  const highlighted = document.querySelector('#train-coach-section .seat-tile.seat-highlight');
+  if (highlighted) {
+    highlighted.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  } else if (seatQuery !== null) {
+    UI.toast(`Seat ${seatQuery} not found in ${AppState.selectedCoachCode || 'selected coach'}`, 'warning');
+  }
+}
+
 /* ── Expose globals needed by inline handlers ── */
 window.onCalDayClick = onCalDayClick;
 window.openAddEventModal = openAddEventModal;
@@ -1749,5 +1834,8 @@ window.saveTrainARPEvent = saveTrainARPEvent;
 window.addToSamsungCalendar = addToSamsungCalendar;
 window.openRailOneApp = openRailOneApp;
 window.checkPNR = checkPNR;
+window.selectTrainCoach = selectTrainCoach;
+window.selectCoachSeat = selectCoachSeat;
+window.findCoachAndSeat = findCoachAndSeat;
 window.setCalendarMode = setCalendarMode;
 window.jumpToSingleMonth = jumpToSingleMonth;
