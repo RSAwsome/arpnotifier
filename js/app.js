@@ -313,8 +313,8 @@ const MAJOR_TRAIN_DIRECTORY = [
   { number: '18520', name: 'LTT Visakhapatnam Express', route: 'LTT ↔ VSKP (via CHZ, NDD)' },
   { number: '12739', name: 'Visakhapatnam Garib Rath', route: 'SC ↔ VSKP (via NDD)' },
   { number: '12740', name: 'Secunderabad Garib Rath', route: 'VSKP ↔ SC (via NDD)' },
-  { number: '17045', name: 'East Coast Express', route: 'CHZ ↔ HWH (via NDD)' },
-  { number: '17046', name: 'East Coast Express', route: 'HWH ↔ CHZ (via NDD)' },
+  { number: '18045', name: 'East Coast Express', route: 'SHM ↔ CHZ (via NDD)' },
+  { number: '18046', name: 'East Coast Express', route: 'CHZ ↔ SHM (via NDD)' },
   { number: '12775', name: 'Cocanada AC Express', route: 'LPI ↔ COA (via SC, NDD)' },
   { number: '12776', name: 'Cocanada AC Express', route: 'COA ↔ LPI (via NDD, SC)' },
   { number: '20707', name: 'SC VSKP Vande Bharat', route: 'SC ↔ VSKP (via NDD)' },
@@ -344,6 +344,12 @@ function seedTrainNamesDirectory() {
   if (typeof FirebaseManager === 'undefined') return;
   const map = FirebaseManager._loadTrainNamesLocal();
   let changed = false;
+  ['17045', '17046'].forEach(oldNo => {
+    if (map[oldNo]?.name === 'East Coast Express') {
+      delete map[oldNo];
+      changed = true;
+    }
+  });
   const addIfMissing = (num, name) => {
     const n = String(num || '').trim();
     const nm = String(name || '').trim();
