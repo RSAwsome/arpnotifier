@@ -2151,6 +2151,29 @@
     } catch (e) {
       tickets = structuredClone(DEFAULT_TICKETS);
     }
+
+    // Auto-purge the 7 legacy dummy sample rows (t1, t2, t4..t8 with 412345678* PNRs) if present locally
+    const isLegacyDummy = (rec, idKey) => {
+      const id = String(rec?.[idKey] || '');
+      const pnr = String(rec?.pnr || '');
+      return ['t1', 't2', 't4', 't5', 't6', 't7', 't8'].includes(id) && pnr.startsWith('412345678');
+    };
+    const hadDummyTk = tickets.some(t => isLegacyDummy(t, 'id'));
+    const hadDummyMl = moneyLedger.some(m => isLegacyDummy(m, 'ticketId'));
+    if (hadDummyTk || hadDummyMl) {
+      tickets = tickets.filter(t => !isLegacyDummy(t, 'id'));
+      moneyLedger = moneyLedger.filter(m => !isLegacyDummy(m, 'ticketId'));
+      try {
+        localStorage.setItem(STORAGE_KEYS.TICKETS_DATA, JSON.stringify(tickets));
+        localStorage.setItem(STORAGE_KEYS.MONEY_LEDGER, JSON.stringify(moneyLedger));
+      } catch (e) {}
+      if (window.FirebaseManager && typeof window.FirebaseManager.queueDelete === 'function') {
+        ['t1', 't2', 't4', 't5', 't6', 't7', 't8'].forEach(id => {
+          window.FirebaseManager.queueDelete('tickets', id, 300);
+          window.FirebaseManager.queueDelete('money_ledger', id, 300);
+        });
+      }
+    }
   }
 
   function reloadFromCloudSync(sections) {
