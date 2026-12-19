@@ -27,9 +27,9 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" />
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/themes.css?v=3.2.2" />
-  <link rel="stylesheet" href="css/main.css?v=3.2.2" />
-  <link rel="stylesheet" href="css/animations.css?v=3.2.2" />
+  <link rel="stylesheet" href="css/themes.css?v=3.2.3" />
+  <link rel="stylesheet" href="css/main.css?v=3.2.3" />
+  <link rel="stylesheet" href="css/animations.css?v=3.2.3" />
 
   <style>
     /* ── Inline critical styles ── */
@@ -1069,7 +1069,12 @@
                 <button type="button" class="tas-seg-btn" data-money-scope="active">Active</button>
                 <button type="button" class="tas-seg-btn" data-money-scope="archived">Archived</button>
               </div>
-              <span id="money-scope-summary" class="text-xs text-muted font-semibold">0 active • 0 archived</span>
+              <div class="row row-gap-xs" style="align-items:center;">
+                <span id="money-scope-summary" class="text-xs text-muted font-semibold">0 active • 0 archived</span>
+                <button type="button" id="btnOpenArchiveTicketModal" class="btn btn-primary btn-sm" style="padding:5px 10px;font-size:11px;">
+                  📦 + Add Archive
+                </button>
+              </div>
             </div>
             <div class="grid-2" style="gap:8px;">
               <select id="moneyMonthFilter" class="input-field" style="padding:7px 10px;font-size:12px;" aria-label="Filter by Month">
@@ -1318,6 +1323,79 @@
     </div>
   </div>
 
+  <!-- Add Expired / Archive Ticket Modal (Money-Only, does not add to Active Tickets) -->
+  <div id="archive-ticket-modal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="row row-between mb-2">
+        <div>
+          <h2 class="text-lg font-bold">📦 Add Expired Ticket to Money</h2>
+          <p class="text-xs text-muted">Adds to Money Spent &amp; Archive logs only (won't clutter Active Tickets; duplicate PNRs allowed).</p>
+        </div>
+        <button class="icon-btn" style="flex-shrink:0;" onclick="UI.closeModal('archive-ticket-modal')" aria-label="Close">✕</button>
+      </div>
+      <form id="archive-ticket-form" class="stack stack-sm mt-3">
+        <div class="input-group">
+          <label class="input-label" for="archiveTicketPnrInput">PNR (Optional • Duplicate PNRs OK)</label>
+          <div class="row row-gap-xs">
+            <input type="text" id="archiveTicketPnrInput" name="pnr" class="input-field font-mono" maxlength="10" placeholder="10-digit PNR (optional)" />
+            <button type="button" id="btnArchivePnrFetch" class="btn btn-glass btn-sm" style="white-space:nowrap;">Fetch</button>
+          </div>
+          <p id="archiveTicketPnrStatus" class="text-xs hidden mt-1"></p>
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <div class="input-group">
+            <label class="input-label" for="archiveTicketDateInput">Journey Date *</label>
+            <input type="date" id="archiveTicketDateInput" name="date" class="input-field" required />
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="archiveTicketTaskSelect">Category *</label>
+            <select id="archiveTicketTaskSelect" name="task" class="input-field">
+              <option value="self">Self</option>
+              <option value="sell">Sell</option>
+              <option value="others">Others</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-3" style="gap:8px;">
+          <div class="input-group">
+            <label class="input-label" for="archiveTicketTrNoInput">Train No</label>
+            <input type="text" id="archiveTicketTrNoInput" name="trNo" class="input-field font-mono" placeholder="18520" />
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="archiveTicketSrcInput">Src</label>
+            <input type="text" id="archiveTicketSrcInput" name="src" class="input-field font-mono" placeholder="CHZ" />
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="archiveTicketDestInput">Dest</label>
+            <input type="text" id="archiveTicketDestInput" name="dest" class="input-field font-mono" placeholder="NDD" />
+          </div>
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <div class="input-group">
+            <label class="input-label" for="archiveTicketPriceInput">Price (₹) *</label>
+            <input type="number" step="any" min="1" id="archiveTicketPriceInput" name="price" class="input-field font-mono" placeholder="380" required />
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="archiveTicketSellPriceInput">Sell Price (₹ / NA)</label>
+            <input type="text" id="archiveTicketSellPriceInput" name="sellPrice" class="input-field font-mono" placeholder="NA" value="NA" />
+          </div>
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <div class="input-group">
+            <label class="input-label" for="archiveTicketNameInput">Passenger / Note</label>
+            <input type="text" id="archiveTicketNameInput" name="name" class="input-field" placeholder="e.g. Ramsai" />
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="archiveTicketTrainInput">Train Name</label>
+            <input type="text" id="archiveTicketTrainInput" name="train" class="input-field" placeholder="LTT VSKP EXP" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full mt-2">📦 Save to Money Archive</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Settings Modal -->
   <div id="settings-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-sheet">
@@ -1409,15 +1487,15 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=3.2.2"></script>
-<script src="js/festivals.js?v=3.2.2"></script>
-<script src="js/firebase-config.js?v=3.2.2"></script>
-<script src="js/train-api.js?v=3.2.2"></script>
-<script src="js/coach-layout.js?v=3.2.2"></script>
-<script src="js/events-manager.js?v=3.2.2"></script>
-<script src="js/ui-components.js?v=3.2.2"></script>
-<script src="js/app.js?v=3.2.2"></script>
-<script src="js/ticket-studio.js?v=3.2.2"></script>
+<script src="js/arp-calculator.js?v=3.2.3"></script>
+<script src="js/festivals.js?v=3.2.3"></script>
+<script src="js/firebase-config.js?v=3.2.3"></script>
+<script src="js/train-api.js?v=3.2.3"></script>
+<script src="js/coach-layout.js?v=3.2.3"></script>
+<script src="js/events-manager.js?v=3.2.3"></script>
+<script src="js/ui-components.js?v=3.2.3"></script>
+<script src="js/app.js?v=3.2.3"></script>
+<script src="js/ticket-studio.js?v=3.2.3"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

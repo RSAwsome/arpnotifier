@@ -1294,7 +1294,7 @@
               <div class="mt-1">${amtHtml}</div>
             </div>
             <div class="row row-gap-xs" style="flex-shrink:0;">
-              ${entryStatus === 'archived' ? `
+              ${entryStatus === 'archived' && !t.moneyOnlyArchive ? `
                 <button type="button" data-action="restore-money-log" data-id="${escapeHtml(t.ticketId)}"
                   class="icon-btn" style="width:30px;height:30px;border-radius:8px;font-size:13px;flex-shrink:0;" title="Restore to Active Tickets" aria-label="Restore to Active Tickets">
                   ↩
@@ -1938,6 +1938,110 @@
       if (logsModal && logsModal.classList.contains('open')) renderMoneyLogsList(activeLogSection, true);
     });
     document.getElementById('btnCleanMoneyDuplicates')?.addEventListener('click', cleanDuplicateMoneyLogs);
+
+    document.getElementById('btnOpenArchiveTicketModal')?.addEventListener('click', () => {
+      const form = document.getElementById('archive-ticket-form');
+      form?.reset();
+      const dateEl = document.getElementById('archiveTicketDateInput');
+      if (dateEl && !dateEl.value) dateEl.value = getTodayLocalISO();
+      const spEl = document.getElementById('archiveTicketSellPriceInput');
+      if (spEl) spEl.value = 'NA';
+      document.getElementById('archiveTicketPnrStatus')?.classList.add('hidden');
+      if (typeof window.UI !== 'undefined' && typeof window.UI.openModal === 'function') {
+        window.UI.openModal('archive-ticket-modal');
+      }
+    });
+
+    document.getElementById('archiveTicketTaskSelect')?.addEventListener('change', (e) => {
+      const spEl = document.getElementById('archiveTicketSellPriceInput');
+      const pEl = document.getElementById('archiveTicketPriceInput');
+      if (!spEl) return;
+      if (e.target.value === 'sell') {
+        if (!spEl.value || spEl.value === 'NA') spEl.value = pEl?.value || '';
+      } else {
+        spEl.value = 'NA';
+      }
+    });
+
+    document.getElementById('btnArchivePnrFetch')?.addEventListener('click', async () => {
+      const pnr = (document.getElementById('archiveTicketPnrInput')?.value || '').trim();
+      const statusEl = document.getElementById('archiveTicketPnrStatus');
+      const showSt = (msg, color) => {
+        if (!statusEl) return;
+        statusEl.textContent = msg;
+        statusEl.style.color = color;
+        statusEl.classList.remove('hidden');
+      };
+      if (!/^\d{10}$/.test(pnr)) {
+        showSt('Enter 10 digits or fill fields manually (expired PNRs can be entered manually).', '#fbbf24');
+        return;
+      }
+      if (typeof window.TRAIN_API === 'undefined' || typeof window.TRAIN_API.getPNRStatus !== 'function') return;
+      showSt('⏳ Fetching PNR...', 'var(--accent)');
+      const res = await window.TRAIN_API.getPNRStatus(pnr);
+      if (!res || !res.success || !res.data) {
+        showSt('PNR flushed/expired — enter details manually below.', '#fbbf24');
+        return;
+      }
+      const p = res.data;
+      const paxCount = (Array.isArray(p.PassengerStatus) ? p.PassengerStatus.length : 0) || parseInt(p.PassengerCount, 10) || 1;
+      const rawFare = parseFloat(p.TicketFare || p.BookingFare || '');
+      const price = (!isNaN(rawFare) && rawFare > 0) ? String(Math.round(rawFare + 11.80 + (0.45 * paxCount))) : '';
+      const setF = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = String(v).trim(); };
+      setF('archiveTicketDateInput', parsePnrDateToISO(p.Doj || p.SourceDoj));
+      setF('archiveTicketTrNoInput', p.TrainNo);
+      setF('archiveTicketSrcInput', p.BoardingPoint || p.From);
+      setF('archiveTicketDestInput', p.ReservationUpto || p.To);
+      setF('archiveTicketPriceInput', price);
+      setF('archiveTicketTrainInput', p.TrainName);
+      if (document.getElementById('archiveTicketTaskSelect')?.value === 'sell' && price) {
+        setF('archiveTicketSellPriceInput', price);
+      }
+      showSt('✅ Auto-filled from PNR!', '#34d399');
+    });
+
+    document.getElementById('archive-ticket-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const taskVal = normalizeTask(fd.get('task') || 'self');
+      const priceRaw = (fd.get('price') || '').toString().trim();
+      let sellRaw = (fd.get('sellPrice') || '').toString().trim();
+      if (taskVal !== 'sell') {
+        sellRaw = 'NA';
+      } else if (!sellRaw || sellRaw.toUpperCase() === 'NA') {
+        sellRaw = priceRaw;
+      }
+      const entry = {
+        ticketId: `arch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        trNo: (fd.get('trNo') || '').toString().trim(),
+        train: (fd.get('train') || '').toString().trim(),
+        date: (fd.get('date') || '').toString().trim(),
+        src: (fd.get('src') || '').toString().trim().toUpperCase(),
+        dest: (fd.get('dest') || '').toString().trim().toUpperCase(),
+        name: (fd.get('name') || '').toString().trim(),
+        task: taskVal,
+        price: priceRaw,
+        sellPrice: sellRaw,
+        pnr: (fd.get('pnr') || '').toString().trim(),
+        bookedBy: 'Archive',
+        status: 'archived',
+        moneyOnlyArchive: true,
+        hideSpent: false,
+        hideEarned: false,
+        hideWasted: false,
+        updatedAt: new Date().toISOString()
+      };
+      moneyLedger.unshift(entry);
+      saveMoneyLedger();
+      if (window.FirebaseManager && typeof window.FirebaseManager.queueUpsert === 'function') {
+        window.FirebaseManager.queueUpsert('money_ledger', entry.ticketId, entry);
+      }
+      renderAnalyticsCharts();
+      if (typeof window.UI !== 'undefined' && typeof window.UI.closeModal === 'function') {
+        window.UI.closeModal('archive-ticket-modal');
+      }
+      notify('Added expired ticket to Money Archive (kept out of Active Tickets)', 'success');
+    });
 
     document.querySelector('.nav-item[data-tab="analytics"]')?.addEventListener('click', () => {
       renderAnalyticsCharts();
