@@ -664,9 +664,9 @@
           ${dateCell}
           ${taskCell}
           ${middleCells}
-          ${pnrCell}
-          ${trainNameCell}
           ${bookedByCell}
+          ${trainNameCell}
+          ${pnrCell}
           <td style="text-align:right;">
             <div class="row row-gap-xs" style="justify-content:flex-end;">
               <button type="button" data-action="use-alert" data-id="${escapeHtml(ticket.id)}"
@@ -1197,6 +1197,30 @@
 
     const tbody = document.getElementById('ticketsTableBody');
     tbody?.addEventListener('change', (e) => {
+      const bookedSelect = e.target.closest('.tas-booked-select');
+      if (bookedSelect) {
+        const id = bookedSelect.getAttribute('data-id');
+        if (bookedSelect.value === '__custom__') {
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'tas-booked-custom-input font-mono';
+          inp.placeholder = 'Enter name';
+          inp.style.width = '92px';
+          inp.setAttribute('data-id', id);
+          bookedSelect.replaceWith(inp);
+          inp.focus();
+          return;
+        }
+        const ticket = tickets.find(t => t.id === id);
+        if (ticket) {
+          ticket.bookedBy = bookedSelect.value;
+          saveTicketsToStorage();
+          renderTicketsTable();
+          notify(`Login updated to ${bookedSelect.value}`, 'success');
+        }
+        return;
+      }
+
       const taskSelect = e.target.closest('.tas-task-select');
       if (taskSelect) {
         const id = taskSelect.getAttribute('data-id');
@@ -1214,30 +1238,6 @@
           saveTicketsToStorage();
           renderTicketsTable();
           notify(`Task updated to ${newTask.toUpperCase()}`, 'success');
-        }
-        return;
-      }
-
-      const bookedSelect = e.target.closest('.tas-booked-select');
-      if (bookedSelect) {
-        const id = bookedSelect.getAttribute('data-id');
-        if (bookedSelect.value === '__custom__') {
-          const inp = document.createElement('input');
-          inp.type = 'text';
-          inp.className = 'tas-task-select tas-booked-custom-input font-mono';
-          inp.placeholder = 'Enter name';
-          inp.style.width = '92px';
-          inp.setAttribute('data-id', id);
-          bookedSelect.replaceWith(inp);
-          inp.focus();
-          return;
-        }
-        const ticket = tickets.find(t => t.id === id);
-        if (ticket) {
-          ticket.bookedBy = bookedSelect.value;
-          saveTicketsToStorage();
-          renderTicketsTable();
-          notify(`Login updated to ${bookedSelect.value}`, 'success');
         }
         return;
       }
@@ -1270,7 +1270,7 @@
         renderTicketsTable();
         return;
       }
-      if (e.target.closest('.tas-task-select') && !e.target.closest('.tas-booked-custom-input')) {
+      if (e.target.closest('.tas-task-select') || e.target.closest('.tas-booked-select')) {
         return;
       }
       const cell = e.target.closest('.editable-cell');
@@ -1325,7 +1325,7 @@
         const curVal = btn.getAttribute('data-booked') || '9989';
         const isPreset = curVal === '9989' || curVal === '8185';
         const sel = document.createElement('select');
-        sel.className = 'tas-task-select tas-booked-select font-mono';
+        sel.className = 'tas-booked-select font-mono';
         sel.setAttribute('data-id', id);
         sel.innerHTML = `
           <option value="9989" ${curVal === '9989' ? 'selected' : ''}>9989</option>
