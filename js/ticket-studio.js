@@ -149,11 +149,23 @@
       if (parts.length >= 3 && (upper0 === 'CNF' || upper0 === 'CONFIRM' || upper0 === 'CONFIRMED')) {
         if (!coach) coach = parts[1];
         if (!seat) seat = parts[2];
+        if ((!type || type === '-') && parts[3]) type = parts[3].toUpperCase();
       } else if (parts.length >= 2) {
         if (!coach) coach = parts[0];
         if (!seat) seat = parts[1];
       } else if (parts.length === 1 && !coach) {
         coach = parts[0];
+      }
+    }
+
+    // Infer berth type from coach & seat number using CoachLayout (same logic as Trains tab)
+    const seatNum = parseInt(seat, 10);
+    const isWaitlistOrRac = /^(WL|RLWL|PQWL|GNWL|TQWL|RAC)$/i.test(coach);
+    if ((!type || type === '-') && coach && !isWaitlistOrRac && seatNum > 0 && window.CoachLayout) {
+      const cInfo = window.CoachLayout.classifyCoach(coach);
+      const bInfo = cInfo ? window.CoachLayout.getBerthInfo(cInfo.type, seatNum) : null;
+      if (bInfo && bInfo.short) {
+        type = bInfo.short;
       }
     }
     return { coach, seat, type };
@@ -211,8 +223,12 @@
     const dest = (p.ReservationUpto || p.To || '').trim();
     const trNo = (p.TrainNo || '').toString().trim();
     const trainName = (p.TrainName || '').trim();
-    const price = (p.TicketFare || p.BookingFare || '').toString().trim();
     const passList = Array.isArray(p.PassengerStatus) ? p.PassengerStatus : [];
+    const paxCount = passList.length || parseInt(p.PassengerCount, 10) || 1;
+    const rawFare = parseFloat(p.TicketFare || p.BookingFare || '');
+    const price = (!isNaN(rawFare) && rawFare > 0)
+      ? String(Math.round(rawFare + 11.80 + (0.45 * paxCount)))
+      : '';
     const seatInfo = aggregatePnrPassengers(passList);
 
     const setVal = (id, v) => {
@@ -234,7 +250,6 @@
     setVal('addTicketTypeInput', seatInfo.type);
     setVal('addTicketTrainInput', trainName);
 
-    const paxCount = passList.length || p.PassengerCount || 1;
     setStatus(`✅ Auto-filled from PNR (${trNo}${trainName ? ' • ' + trainName : ''} • ${paxCount} pax). Review & Save.`, '#34d399');
     notify('PNR details auto-filled!', 'success');
   }
