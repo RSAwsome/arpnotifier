@@ -36,6 +36,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Async cloud sync in background (local UI renders immediately first)
   try {
     FirebaseManager.startAutoSync();
+    setupAuthUI();
     setupCloudSyncUI();
     EventsManager.events = FirebaseManager._loadEventsLocal();
     renderDashboard();
@@ -58,10 +59,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (navigator.onLine !== false) {
       await FirebaseManager.init();
-      await FirebaseManager.syncAll({ reason: 'boot' });
-      EventsManager.events = FirebaseManager._loadEventsLocal();
-      renderDashboard();
-      renderCalendar();
+      renderAuthState(FirebaseManager.getCurrentUser());
+      if (FirebaseManager.getCurrentUser()) {
+        await FirebaseManager.syncAll({ reason: 'boot' });
+        EventsManager.events = FirebaseManager._loadEventsLocal();
+        renderDashboard();
+        renderCalendar();
+        updateCloudSyncCounts();
+      }
     }
   } catch (err) {
     console.warn('Background sync deferred:', err);
@@ -1824,7 +1829,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Close modals on overlay click
   document.querySelectorAll('.modal-overlay').forEach(overlay => {
     overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) UI.closeModal(overlay.id);
+      if (e.target === overlay) {
+        if (overlay.id === 'auth-modal' && !FirebaseManager.getCurrentUser()) return;
+        UI.closeModal(overlay.id);
+      }
     });
   });
 });
@@ -1845,13 +1853,156 @@ function updateCloudSyncCounts() {
   const countsEl = document.getElementById('sync-local-counts');
   if (!countsEl) return;
   try {
-    const ev = JSON.parse(localStorage.getItem('user_events') || '[]');
-    const tk = JSON.parse(localStorage.getItem('tas_tickets_actual_date_v2') || '[]');
-    const ml = JSON.parse(localStorage.getItem('tas_money_ledger_v1') || '[]');
+    const ev = FirebaseManager.readScopedJson('user_events', []);
+    const tk = FirebaseManager.readScopedJson('tas_tickets_actual_date_v2', []);
+    const ml = FirebaseManager.readScopedJson('tas_money_ledger_v1', []);
     countsEl.textContent = `${Array.isArray(ev) ? ev.length : 0} events • ${Array.isArray(tk) ? tk.length : 0} tickets • ${Array.isArray(ml) ? ml.length : 0} logs`;
   } catch {
     countsEl.textContent = '—';
   }
+}
+
+let _authMode = 'signin';
+
+function renderAuthState(user) {
+  const pill = document.getElementById('auth-user-pill');
+  const pillText = document.getElementById('auth-user-pill-text');
+  const roleBadge = document.getElementById('auth-role-badge');
+  const emailEl = document.getElementById('auth-user-email');
+  const uidEl = document.getElementById('auth-user-uid');
+  const signOutBtn = document.getElementById('btn-sign-out');
+
+  if (user) {
+    const isAdmin = user.role === 'admin';
+    if (pill) pill.classList.remove('hidden');
+    if (pillText) pillText.textContent = isAdmin ? '👑 Creator' : `👤 ${(user.displayName || user.email || 'User').split('@')[0]}`;
+    if (roleBadge) {
+      roleBadge.textContent = isAdmin ? '👑 Creator / Admin' : '👤 User';
+      roleBadge.className = `badge ${isAdmin ? 'badge-accent' : 'badge-success'}`;
+    }
+    if (emailEl) emailEl.textContent = user.email || '—';
+    if (uidEl) uidEl.textContent = user.uid || '—';
+    if (signOutBtn) signOutBtn.disabled = false;
+    UI.closeModal('auth-modal');
+  } else {
+    if (pill) pill.classList.remove('hidden');
+    if (pillText) pillText.textContent = '🔑 Sign In';
+    if (roleBadge) {
+      roleBadge.textContent = 'Signed Out';
+      roleBadge.className = 'badge';
+    }
+    if (emailEl) emailEl.textContent = 'Not signed in';
+    if (uidEl) uidEl.textContent = '—';
+    if (signOutBtn) signOutBtn.disabled = true;
+    UI.openModal('auth-modal');
+  }
+  updateCloudSyncCounts();
+}
+
+function setupAuthUI() {
+  const tabIn = document.getElementById('auth-tab-signin');
+  const tabUp = document.getElementById('auth-tab-signup');
+  const submitBtn = document.getElementById('auth-submit-btn');
+  const form = document.getElementById('auth-form');
+  const errEl = document.getElementById('auth-error-msg');
+  const emailInp = document.getElementById('auth-email-input');
+  const passInp = document.getElementById('auth-password-input');
+
+  const setMode = (mode) => {
+    _authMode = mode;
+    tabIn?.classList.toggle('active', mode === 'signin');
+    tabUp?.classList.toggle('active', mode === 'signup');
+    if (submitBtn) submitBtn.textContent = mode === 'signin' ? 'Sign In' : 'Create Account';
+    if (passInp) passInp.autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+    errEl?.classList.add('hidden');
+  };
+
+  tabIn?.addEventListener('click', () => setMode('signin'));
+  tabUp?.addEventListener('click', () => setMode('signup'));
+
+  document.getElementById('auth-user-pill')?.addEventListener('click', () => {
+    if (FirebaseManager.getCurrentUser()) {
+      updateCloudSyncCounts();
+      UI.openModal('settings-modal');
+    } else {
+      UI.openModal('auth-modal');
+    }
+  });
+
+  document.getElementById('btn-open-auth-modal')?.addEventListener('click', () => {
+    UI.closeModal('settings-modal');
+    UI.openModal('auth-modal');
+  });
+
+  document.getElementById('btn-sign-out')?.addEventListener('click', async () => {
+    await FirebaseManager.signOutUser();
+    UI.closeModal('settings-modal');
+    UI.toast('Signed out cleanly', 'success');
+  });
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errEl?.classList.add('hidden');
+    const email = emailInp?.value.trim() || '';
+    const pass = passInp?.value || '';
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      if (_authMode === 'signin') {
+        await FirebaseManager.signInEmail(email, pass);
+        UI.toast('Signed in!', 'success');
+      } else {
+        await FirebaseManager.signUpEmail(email, pass);
+        UI.toast('Account created & signed in!', 'success');
+      }
+      form.reset();
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err?.message || 'Authentication failed';
+        errEl.classList.remove('hidden');
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-auth-google')?.addEventListener('click', async () => {
+    errEl?.classList.add('hidden');
+    try {
+      await FirebaseManager.signInGoogle();
+      UI.toast('Signed in with Google!', 'success');
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err?.message || 'Google sign-in failed';
+        errEl.classList.remove('hidden');
+      }
+    }
+  });
+
+  document.getElementById('btn-auth-forgot')?.addEventListener('click', async () => {
+    const email = emailInp?.value.trim() || '';
+    if (!email) {
+      UI.toast('Enter your email first to reset password', 'warning');
+      return;
+    }
+    try {
+      await FirebaseManager.resetPassword(email);
+      UI.toast(`Password reset link sent to ${email}`, 'success');
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err?.message || 'Could not send reset email';
+        errEl.classList.remove('hidden');
+      }
+    }
+  });
+
+  FirebaseManager.onAuthChange((user) => {
+    renderAuthState(user);
+    EventsManager.events = FirebaseManager._loadEventsLocal();
+    renderDashboard();
+    renderCalendar();
+    if (typeof renderMonthEvents === 'function') renderMonthEvents();
+    if (typeof renderAllEvents === 'function') renderAllEvents();
+  });
 }
 
 function renderCloudSyncStatus(snap) {

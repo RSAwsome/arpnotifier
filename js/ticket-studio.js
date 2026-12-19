@@ -10,6 +10,28 @@
     MONEY_LEDGER: 'tas_money_ledger_v1'
   };
 
+  function readScopedJson(key, fallback) {
+    if (window.FirebaseManager && typeof window.FirebaseManager.readScopedJson === 'function') {
+      return window.FirebaseManager.readScopedJson(key, fallback);
+    }
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeScopedJson(key, value) {
+    if (window.FirebaseManager && typeof window.FirebaseManager.writeScopedJson === 'function') {
+      window.FirebaseManager.writeScopedJson(key, value);
+      return;
+    }
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (e) {}
+  }
+
   const DEFAULT_GENERATOR_STATE = {
     line1: '🚨FRIDAY SLEEPER TICKET ALERT🚨',
     line2: '🚆 PRE CHRISTMAS 🎄TRAIN TICKET🎫',
@@ -501,9 +523,7 @@
     if (syncToCloud) {
       genState.updatedAt = new Date().toISOString();
     }
-    try {
-      localStorage.setItem(STORAGE_KEYS.GENERATOR_LIVE, JSON.stringify(genState));
-    } catch (e) {}
+    writeScopedJson(STORAGE_KEYS.GENERATOR_LIVE, genState);
     if (syncToCloud && window.FirebaseManager && typeof window.FirebaseManager.syncSingleDocLocal === 'function') {
       window.FirebaseManager.syncSingleDocLocal('generator_live', genState, false, 1200);
     }
@@ -518,9 +538,7 @@
   }
 
   function saveMoneyLedger() {
-    try {
-      localStorage.setItem(STORAGE_KEYS.MONEY_LEDGER, JSON.stringify(moneyLedger));
-    } catch (e) {}
+    writeScopedJson(STORAGE_KEYS.MONEY_LEDGER, moneyLedger);
   }
 
   function syncTicketToMoneyLedger(ticket, shouldSave = true, syncToCloud = false) {
@@ -717,7 +735,7 @@
     });
 
     saveMoneyLedger();
-    try { localStorage.setItem(STORAGE_KEYS.TICKETS_DATA, JSON.stringify(tickets)); } catch {}
+    writeScopedJson(STORAGE_KEYS.TICKETS_DATA, tickets);
     updateTicketBadgeCounts();
     renderTicketsTable();
     renderAnalyticsCharts();
@@ -727,9 +745,7 @@
 
   /* ── Tab 5: Ticket Tracker Logic ── */
   function saveTicketsToStorage(options = {}) {
-    try {
-      localStorage.setItem(STORAGE_KEYS.TICKETS_DATA, JSON.stringify(tickets));
-    } catch (e) {}
+    writeScopedJson(STORAGE_KEYS.TICKETS_DATA, tickets);
     if (!options.skipLedgerSync) {
       if (options.changedTicket) {
         syncTicketToMoneyLedger(options.changedTicket, true, true);
@@ -1488,7 +1504,7 @@
     document.getElementById('btnSaveDraft')?.addEventListener('click', () => {
       try {
         const draftPayload = { ...genState, updatedAt: new Date().toISOString() };
-        localStorage.setItem(STORAGE_KEYS.GENERATOR_DRAFT, JSON.stringify(draftPayload));
+        writeScopedJson(STORAGE_KEYS.GENERATOR_DRAFT, draftPayload);
         if (window.FirebaseManager && typeof window.FirebaseManager.syncSingleDocLocal === 'function') {
           window.FirebaseManager.syncSingleDocLocal('generator_draft', draftPayload, false, 300);
         }
@@ -1500,12 +1516,12 @@
 
     document.getElementById('btnLoadDraft')?.addEventListener('click', () => {
       try {
-        const saved = localStorage.getItem(STORAGE_KEYS.GENERATOR_DRAFT);
-        if (!saved) {
+        const savedObj = readScopedJson(STORAGE_KEYS.GENERATOR_DRAFT, null);
+        if (!savedObj) {
           notify('No saved draft found', 'warning');
           return;
         }
-        genState = { ...structuredClone(DEFAULT_GENERATOR_STATE), ...JSON.parse(saved) };
+        genState = { ...structuredClone(DEFAULT_GENERATOR_STATE), ...savedObj };
         syncGeneratorInputsFromState();
         updateGeneratorPreview();
         notify('Loaded saved draft!', 'success');
@@ -2115,50 +2131,32 @@
   }
 
   function loadAllStateFromLocal() {
-    try {
-      const savedGen = localStorage.getItem(STORAGE_KEYS.GENERATOR_LIVE);
-      if (savedGen) {
-        genState = { ...structuredClone(DEFAULT_GENERATOR_STATE), ...JSON.parse(savedGen) };
-      }
-    } catch (e) {}
+    const savedGen = readScopedJson(STORAGE_KEYS.GENERATOR_LIVE, null);
+    genState = (savedGen && typeof savedGen === 'object')
+      ? { ...structuredClone(DEFAULT_GENERATOR_STATE), ...savedGen }
+      : structuredClone(DEFAULT_GENERATOR_STATE);
 
-    try {
-      const savedLedger = localStorage.getItem(STORAGE_KEYS.MONEY_LEDGER);
-      if (savedLedger) {
-        const parsedLedger = JSON.parse(savedLedger);
-        moneyLedger = Array.isArray(parsedLedger)
-          ? parsedLedger.filter(item => item && typeof item === 'object')
-          : [];
-      }
-    } catch (e) {
-      moneyLedger = [];
-    }
+    const parsedLedger = readScopedJson(STORAGE_KEYS.MONEY_LEDGER, []);
+    moneyLedger = Array.isArray(parsedLedger)
+      ? parsedLedger.filter(item => item && typeof item === 'object')
+      : [];
 
-    try {
-      const savedTickets = localStorage.getItem(STORAGE_KEYS.TICKETS_DATA);
-      if (savedTickets) {
-        const parsed = JSON.parse(savedTickets);
-        tickets = Array.isArray(parsed)
-          ? parsed.map((t, idx) => {
-              const tTask = normalizeTask(t.task);
-              const existingSell = (t.sellPrice !== undefined && t.sellPrice !== null && String(t.sellPrice).trim() !== '')
-                ? String(t.sellPrice).trim()
-                : (tTask === 'sell' ? (String(t.price || '').trim() || 'NA') : 'NA');
-              return {
-                ...t,
-                task: tTask,
-                sellPrice: existingSell,
-                pnr: (t.pnr && String(t.pnr).trim()) ? String(t.pnr).trim() : `412345${String(6781 + idx).padStart(4, '0')}`,
-                bookedBy: (t.bookedBy && String(t.bookedBy).trim()) ? String(t.bookedBy).trim() : '9989'
-              };
-            })
-          : structuredClone(DEFAULT_TICKETS);
-      } else {
-        tickets = structuredClone(DEFAULT_TICKETS);
-      }
-    } catch (e) {
-      tickets = structuredClone(DEFAULT_TICKETS);
-    }
+    const parsed = readScopedJson(STORAGE_KEYS.TICKETS_DATA, null);
+    tickets = Array.isArray(parsed)
+      ? parsed.map((t, idx) => {
+          const tTask = normalizeTask(t.task);
+          const existingSell = (t.sellPrice !== undefined && t.sellPrice !== null && String(t.sellPrice).trim() !== '')
+            ? String(t.sellPrice).trim()
+            : (tTask === 'sell' ? (String(t.price || '').trim() || 'NA') : 'NA');
+          return {
+            ...t,
+            task: tTask,
+            sellPrice: existingSell,
+            pnr: (t.pnr && String(t.pnr).trim()) ? String(t.pnr).trim() : `412345${String(6781 + idx).padStart(4, '0')}`,
+            bookedBy: (t.bookedBy && String(t.bookedBy).trim()) ? String(t.bookedBy).trim() : '9989'
+          };
+        })
+      : structuredClone(DEFAULT_TICKETS);
 
     // Auto-purge the 7 legacy dummy sample rows (t1, t2, t4..t8 with 412345678* PNRs) if present locally
     const isLegacyDummy = (rec, idKey) => {
@@ -2171,10 +2169,8 @@
     if (hadDummyTk || hadDummyMl) {
       tickets = tickets.filter(t => !isLegacyDummy(t, 'id'));
       moneyLedger = moneyLedger.filter(m => !isLegacyDummy(m, 'ticketId'));
-      try {
-        localStorage.setItem(STORAGE_KEYS.TICKETS_DATA, JSON.stringify(tickets));
-        localStorage.setItem(STORAGE_KEYS.MONEY_LEDGER, JSON.stringify(moneyLedger));
-      } catch (e) {}
+      writeScopedJson(STORAGE_KEYS.TICKETS_DATA, tickets);
+      writeScopedJson(STORAGE_KEYS.MONEY_LEDGER, moneyLedger);
       if (window.FirebaseManager && typeof window.FirebaseManager.queueDelete === 'function') {
         ['t1', 't2', 't4', 't5', 't6', 't7', 't8'].forEach(id => {
           window.FirebaseManager.queueDelete('tickets', id, 300);

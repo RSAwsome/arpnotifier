@@ -107,8 +107,10 @@
 
   function getCustomRake(trainNumber) {
     try {
-      const map = JSON.parse(localStorage.getItem('tas_custom_rakes_v1') || '{}');
-      return map[String(trainNumber || '').trim()] || null;
+      const map = (window.FirebaseManager && typeof window.FirebaseManager.readScopedJson === 'function')
+        ? window.FirebaseManager.readScopedJson('tas_custom_rakes_v1', {})
+        : JSON.parse(localStorage.getItem('tas_custom_rakes_v1') || '{}');
+      return (map && map[String(trainNumber || '').trim()]) || null;
     } catch { return null; }
   }
 
@@ -117,10 +119,16 @@
     if (!num) return null;
     const parsed = parseLiveCoachPosition(rawText);
     try {
-      const map = JSON.parse(localStorage.getItem('tas_custom_rakes_v1') || '{}');
+      const map = (window.FirebaseManager && typeof window.FirebaseManager.readScopedJson === 'function')
+        ? window.FirebaseManager.readScopedJson('tas_custom_rakes_v1', {})
+        : JSON.parse(localStorage.getItem('tas_custom_rakes_v1') || '{}');
       if (parsed) map[num] = parsed;
       else delete map[num];
-      localStorage.setItem('tas_custom_rakes_v1', JSON.stringify(map));
+      if (window.FirebaseManager && typeof window.FirebaseManager.writeScopedJson === 'function') {
+        window.FirebaseManager.writeScopedJson('tas_custom_rakes_v1', map);
+      } else {
+        localStorage.setItem('tas_custom_rakes_v1', JSON.stringify(map));
+      }
       if (window.FirebaseManager && typeof window.FirebaseManager.syncSingleDocLocal === 'function') {
         window.FirebaseManager.syncSingleDocLocal('custom_rakes', map, true, 500);
       }

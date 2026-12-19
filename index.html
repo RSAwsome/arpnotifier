@@ -27,9 +27,9 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" />
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/themes.css?v=3.2.7" />
-  <link rel="stylesheet" href="css/main.css?v=3.2.7" />
-  <link rel="stylesheet" href="css/animations.css?v=3.2.7" />
+  <link rel="stylesheet" href="css/themes.css?v=3.3.0" />
+  <link rel="stylesheet" href="css/main.css?v=3.3.0" />
+  <link rel="stylesheet" href="css/animations.css?v=3.3.0" />
 
   <style>
     /* ── Inline critical styles ── */
@@ -181,6 +181,9 @@
       </div>
     </div>
     <div class="top-nav-right">
+      <button id="auth-user-pill" type="button" class="cloud-sync-pill hidden" title="Account" aria-label="Account">
+        <span id="auth-user-pill-text">Sign In</span>
+      </button>
       <button id="cloud-sync-pill" type="button" class="cloud-sync-pill" title="Cloud Sync Status" aria-label="Cloud Sync Status">
         <span id="cloud-sync-dot" class="cloud-sync-dot"></span>
         <span id="cloud-sync-text">Cloud</span>
@@ -1409,6 +1412,30 @@
       </div>
       <form id="settings-form" class="stack stack-md">
 
+        <!-- Account & Role (Multi-User Auth) -->
+        <div class="glass-card" id="auth-settings-card" style="padding:14px;border-radius:14px;">
+          <div class="card-content">
+            <div class="row row-between mb-2">
+              <p class="text-sm font-bold text-primary">👤 Account</p>
+              <span id="auth-role-badge" class="badge" style="font-size:10px;">Signed Out</span>
+            </div>
+            <div class="stack stack-sm mb-3">
+              <div class="row row-between">
+                <span class="text-xs text-muted">Email</span>
+                <span id="auth-user-email" class="text-xs font-mono text-primary">—</span>
+              </div>
+              <div class="row row-between">
+                <span class="text-xs text-muted">User ID</span>
+                <span id="auth-user-uid" class="text-xs font-mono text-muted" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;">—</span>
+              </div>
+            </div>
+            <div class="grid-2" style="gap:8px;">
+              <button type="button" id="btn-open-auth-modal" class="btn btn-primary btn-sm">🔑 Switch / Login</button>
+              <button type="button" id="btn-sign-out" class="btn btn-glass btn-sm" style="color:#f87171;">🚪 Sign Out</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Train API Info -->
         <div class="glass-card" style="padding:14px;border-radius:14px;">
           <div class="card-content">
@@ -1470,7 +1497,7 @@
             <div class="stack stack-sm">
               <div class="row row-between">
                 <span class="text-xs text-muted">Version</span>
-                <span class="text-xs font-mono">3.2.7</span>
+                <span class="text-xs font-mono">3.3.0</span>
               </div>
               <div class="row row-between">
                 <span class="text-xs text-muted">ARP Days</span>
@@ -1490,18 +1517,63 @@
     </div>
   </div>
 
+  <!-- Auth / Login Gate Modal -->
+  <div id="auth-modal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-sheet" style="max-width:420px;">
+      <div class="modal-handle"></div>
+      <div class="stack stack-sm mb-3" style="text-align:center;">
+        <div style="font-size:28px;">🚂</div>
+        <h2 class="text-lg font-bold">ARP Notifier Account</h2>
+        <p class="text-xs text-muted">Sign in to access your private trains, tickets, and money tracker.</p>
+      </div>
+
+      <div class="tas-seg-group mb-3" style="width:100%;display:grid;grid-template-columns:1fr 1fr;">
+        <button type="button" id="auth-tab-signin" class="tas-seg-btn active">Sign In</button>
+        <button type="button" id="auth-tab-signup" class="tas-seg-btn">Create Account</button>
+      </div>
+
+      <form id="auth-form" class="stack stack-sm">
+        <div class="input-group">
+          <label class="input-label" for="auth-email-input">Email Address</label>
+          <input type="email" id="auth-email-input" class="input-field" placeholder="you@example.com" required autocomplete="email" />
+        </div>
+        <div class="input-group">
+          <label class="input-label" for="auth-password-input">Password</label>
+          <input type="password" id="auth-password-input" class="input-field" placeholder="At least 6 characters" minlength="6" required autocomplete="current-password" />
+        </div>
+        <p id="auth-error-msg" class="text-xs hidden" style="color:#f87171;word-break:break-word;"></p>
+        <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-full mt-1">Sign In</button>
+      </form>
+
+      <div class="row row-between mt-2">
+        <button type="button" id="btn-auth-forgot" class="btn btn-glass btn-sm" style="font-size:11px;">Forgot Password?</button>
+        <span class="text-xs text-muted">Isolated per user</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px;margin:14px 0;">
+        <div style="flex:1;height:1px;background:var(--glass-border);"></div>
+        <span class="text-xs text-muted">OR</span>
+        <div style="flex:1;height:1px;background:var(--glass-border);"></div>
+      </div>
+
+      <button type="button" id="btn-auth-google" class="btn btn-glass btn-full" style="font-weight:700;">
+        <span>🔵 Continue with Google</span>
+      </button>
+    </div>
+  </div>
+
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=3.2.7"></script>
-<script src="js/festivals.js?v=3.2.7"></script>
-<script src="js/firebase-config.js?v=3.2.7"></script>
-<script src="js/train-api.js?v=3.2.7"></script>
-<script src="js/coach-layout.js?v=3.2.7"></script>
-<script src="js/events-manager.js?v=3.2.7"></script>
-<script src="js/ui-components.js?v=3.2.7"></script>
-<script src="js/app.js?v=3.2.7"></script>
-<script src="js/ticket-studio.js?v=3.2.7"></script>
+<script src="js/arp-calculator.js?v=3.3.0"></script>
+<script src="js/festivals.js?v=3.3.0"></script>
+<script src="js/firebase-config.js?v=3.3.0"></script>
+<script src="js/train-api.js?v=3.3.0"></script>
+<script src="js/coach-layout.js?v=3.3.0"></script>
+<script src="js/events-manager.js?v=3.3.0"></script>
+<script src="js/ui-components.js?v=3.3.0"></script>
+<script src="js/app.js?v=3.3.0"></script>
+<script src="js/ticket-studio.js?v=3.3.0"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

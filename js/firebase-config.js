@@ -37,6 +37,10 @@ function _resolveFirebaseConfig() {
 
 let _db = null;
 let _app = null;
+let _auth = null;
+
+const ADMIN_UID = 'vhDYsm89pGQSbfrU5ktOf7BIj3H2';
+const ADMIN_EMAIL = 'ramsaiachanta0411@gmail.com';
 
 const SYNC_KEYS = {
   QUEUE: 'tas_sync_queue_v1',
@@ -61,6 +65,11 @@ const FirebaseManager = {
   _retryAttempt: 0,
   _listenersBound: false,
   _statusListeners: new Set(),
+  _authListeners: new Set(),
+  _authUser: null,
+  _authReady: false,
+  _authApi: null,
+  _firestore: null,
   _status: {
     state: 'idle', // 'idle' | 'offline' | 'pending' | 'syncing' | 'synced' | 'error'
     pendingCount: 0,
@@ -89,6 +98,11 @@ const FirebaseManager = {
         const { initializeApp, getApps } = await import('https://www.gstatic.com/firebasejs/10.14.0/firebase-app.js');
         const { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, query, orderBy }
           = await import('https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js');
+        const {
+          getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+          GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
+          sendPasswordResetEmail, signOut
+        } = await import('https://www.gstatic.com/firebasejs/10.14.0/firebase-auth.js');
 
         if (getApps().length === 0) {
           _app = initializeApp(cfg);
@@ -97,8 +111,58 @@ const FirebaseManager = {
         }
 
         _db = getFirestore(_app);
+        _auth = getAuth(_app);
         this.initialized = true;
         this._firestore = { collection, doc, setDoc, getDoc, getDocs, deleteDoc, query, orderBy };
+        this._authApi = {
+          signInWithEmailAndPassword, createUserWithEmailAndPassword,
+          GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+          sendPasswordResetEmail, signOut
+        };
+
+        getRedirectResult(_auth).catch(() => {});
+
+        await new Promise((resolve) => {
+          let resolved = false;
+          onAuthStateChanged(_auth, async (user) => {
+            const prevUid = this._authUser?.uid || null;
+            this._authUser = user ? {
+              uid: user.uid,
+              email: user.email || '',
+              displayName: user.displayName || '',
+              photoURL: user.photoURL || '',
+              role: (user.uid === ADMIN_UID || (user.email || '').toLowerCase() === ADMIN_EMAIL) ? 'admin' : 'user'
+            } : null;
+            this._authReady = true;
+
+            if (this._authUser) {
+              try {
+                await setDoc(doc(_db, 'users', this._authUser.uid), {
+                  email: this._authUser.email,
+                  displayName: this._authUser.displayName || (this._authUser.role === 'admin' ? 'Ramsai (Creator)' : ''),
+                  role: this._authUser.role,
+                  lastLoginAt: new Date().toISOString()
+                }, { merge: true });
+              } catch (e) {
+                console.warn('User profile update deferred:', e?.message || e);
+              }
+            }
+
+            const newUid = this._authUser?.uid || null;
+            this._emitAuthChanged();
+            if (resolved && prevUid !== newUid) {
+              this._emitDataUpdated(['events', 'tickets', 'money_ledger', 'generator_live', 'generator_draft', 'custom_rakes']);
+              if (newUid) {
+                this.syncAll({ reason: 'auth-change' });
+              }
+            }
+            if (!resolved) {
+              resolved = true;
+              resolve();
+            }
+          });
+        });
+
         console.log('Firebase: Connected to project "arp-notifier" ✓');
         this._updateStatus(this.getPendingCount() > 0 ? 'pending' : 'synced');
         return true;
@@ -190,6 +254,94 @@ const FirebaseManager = {
     return _resolveFirebaseConfig();
   },
 
+  getUid() {
+    return this._authUser?.uid || null;
+  },
+
+  getCurrentUser() {
+    return this._authUser ? { ...this._authUser } : null;
+  },
+
+  isAdmin() {
+    return this._authUser?.role === 'admin';
+  },
+
+  onAuthChange(cb) {
+    if (typeof cb !== 'function') return () => {};
+    this._authListeners.add(cb);
+    if (this._authReady) {
+      try { cb(this.getCurrentUser()); } catch {}
+    }
+    return () => this._authListeners.delete(cb);
+  },
+
+  _emitAuthChanged() {
+    const user = this.getCurrentUser();
+    this._authListeners.forEach(fn => {
+      try { fn(user); } catch {}
+    });
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('auth-state-changed', { detail: { user } }));
+    }
+  },
+
+  async signInEmail(email, password) {
+    await this.init();
+    if (!_auth || !this._authApi) throw new Error('Firebase Auth unavailable');
+    const cred = await this._authApi.signInWithEmailAndPassword(_auth, String(email || '').trim(), String(password || ''));
+    return cred.user;
+  },
+
+  async signUpEmail(email, password) {
+    await this.init();
+    if (!_auth || !this._authApi) throw new Error('Firebase Auth unavailable');
+    const cred = await this._authApi.createUserWithEmailAndPassword(_auth, String(email || '').trim(), String(password || ''));
+    return cred.user;
+  },
+
+  async signInGoogle() {
+    await this.init();
+    if (!_auth || !this._authApi) throw new Error('Firebase Auth unavailable');
+    const provider = new this._authApi.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    try {
+      const cred = await this._authApi.signInWithPopup(_auth, provider);
+      return cred.user;
+    } catch (err) {
+      const code = err?.code || '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-web-environment') {
+        await this._authApi.signInWithRedirect(_auth, provider);
+        return null;
+      }
+      throw err;
+    }
+  },
+
+  async resetPassword(email) {
+    await this.init();
+    if (!_auth || !this._authApi) throw new Error('Firebase Auth unavailable');
+    await this._authApi.sendPasswordResetEmail(_auth, String(email || '').trim());
+  },
+
+  async signOutUser() {
+    await this.init();
+    if (!_auth || !this._authApi) return;
+    await this._authApi.signOut(_auth);
+  },
+
+  _scopedKey(key) {
+    const uid = this.getUid();
+    return uid ? `uid_${uid}__${key}` : `anon_${key}`;
+  },
+
+  readScopedJson(key, fallback) {
+    return this._readJson(key, fallback);
+  },
+
+  writeScopedJson(key, value) {
+    return this._writeJson(key, value);
+  },
+
   // ── Internal helpers ──
 
   _isOnline() {
@@ -198,7 +350,7 @@ const FirebaseManager = {
 
   _readJson(key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(this._scopedKey(key));
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
       return parsed === null || parsed === undefined ? fallback : parsed;
@@ -209,7 +361,7 @@ const FirebaseManager = {
 
   _writeJson(key, value) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.setItem(this._scopedKey(key), JSON.stringify(value));
     } catch (err) {
       console.warn('localStorage write failed:', key, err);
     }
@@ -377,7 +529,12 @@ const FirebaseManager = {
 
     try {
       const ok = await this.init();
-      if (!ok || !_db) {
+      const uid = this.getUid();
+      if (!ok || !_db || !uid) {
+        if (!uid) {
+          this._updateStatus('idle', null);
+          return { flushed: 0, remaining: snapshot.length, unauthenticated: true };
+        }
         this._scheduleRetry();
         return { flushed: 0, remaining: snapshot.length, error: 'Firebase unavailable' };
       }
@@ -394,7 +551,7 @@ const FirebaseManager = {
           continue;
         }
         try {
-          const ref = doc(_db, entry.collection, String(entry.docId));
+          const ref = doc(_db, 'users', uid, entry.collection, String(entry.docId));
           if (entry.op === 'delete') {
             await deleteDoc(ref);
             this._markSeen(entry.collection, entry.docId, false);
@@ -440,14 +597,15 @@ const FirebaseManager = {
     const localRaw = this._readJson(localKey, []);
     const localArr = Array.isArray(localRaw) ? localRaw.filter(x => x && typeof x === 'object' && x[idField]) : [];
 
-    if (!this.initialized || !_db) return { items: localArr, changed: false };
+    const uid = this.getUid();
+    if (!this.initialized || !_db || !uid) return { items: localArr, changed: false };
 
     const queue = this._loadQueue();
     const seen = this._loadSeen();
     const seenSet = new Set(Array.isArray(seen[collectionName]) ? seen[collectionName] : []);
 
     const { collection, getDocs } = this._firestore;
-    const snap = await getDocs(collection(_db, collectionName));
+    const snap = await getDocs(collection(_db, 'users', uid, collectionName));
     const remoteMap = new Map();
     snap.forEach(d => {
       const data = d.data();
@@ -527,13 +685,14 @@ const FirebaseManager = {
   },
 
   async _syncSingleDoc(docId, localKey, wrapPayload = false) {
-    if (!this.initialized || !_db) return { changed: false };
+    const uid = this.getUid();
+    if (!this.initialized || !_db || !uid) return { changed: false };
     const queue = this._loadQueue();
     const qEntry = queue[this._queueKey('app_data', docId)];
     if (qEntry) return { changed: false }; // Local edit queued, don't overwrite
 
     const { doc, getDoc } = this._firestore;
-    const snap = await getDoc(doc(_db, 'app_data', docId));
+    const snap = await getDoc(doc(_db, 'users', uid, 'app_data', docId));
     const localRaw = this._readJson(localKey, null);
     const localMeta = this._readJson(SYNC_KEYS.META, {});
     const localUpdatedAt = (localRaw && typeof localRaw === 'object' && localRaw.updatedAt)
@@ -583,9 +742,14 @@ const FirebaseManager = {
 
     try {
       const ok = await this.init();
+      const uid = this.getUid();
       if (!ok || !_db) {
         this._scheduleRetry();
         return { error: 'Firebase unavailable' };
+      }
+      if (!uid) {
+        this._updateStatus('idle', null);
+        return { unauthenticated: true };
       }
 
       // 1. Push any pending offline edits/deletes first
@@ -731,14 +895,12 @@ const FirebaseManager = {
   // ── Local storage helpers ──
 
   _loadEventsLocal() {
-    try {
-      const arr = JSON.parse(localStorage.getItem(SYNC_KEYS.EVENTS) || '[]');
-      return Array.isArray(arr) ? arr : [];
-    } catch { return []; }
+    const arr = this._readJson(SYNC_KEYS.EVENTS, []);
+    return Array.isArray(arr) ? arr : [];
   },
 
   _saveAllEventsLocal(events) {
-    localStorage.setItem(SYNC_KEYS.EVENTS, JSON.stringify(events));
+    this._writeJson(SYNC_KEYS.EVENTS, events);
   },
 
   _saveEventLocal(event) {
