@@ -297,9 +297,95 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+const MAJOR_TRAIN_DIRECTORY = [
+  // Hyderabad / Secunderabad / Lingampalli / Charlapalli <-> Nidadavolu (and vice versa)
+  { number: '12727', name: 'Godavari Express', route: 'HYB ↔ VSKP (via SC, NDD)' },
+  { number: '12728', name: 'Godavari Express', route: 'VSKP ↔ HYB (via NDD, SC)' },
+  { number: '12737', name: 'Gautami Express', route: 'LPI ↔ COA (via SC, NDD)' },
+  { number: '12738', name: 'Gautami Express', route: 'COA ↔ LPI (via NDD, SC)' },
+  { number: '17015', name: 'Visakha Express', route: 'SC ↔ BBS (via NDD)' },
+  { number: '17016', name: 'Visakha Express', route: 'BBS ↔ SC (via NDD)' },
+  { number: '12703', name: 'Falaknuma Express', route: 'HWH ↔ SC (via NDD)' },
+  { number: '12704', name: 'Falaknuma Express', route: 'SC ↔ HWH (via NDD)' },
+  { number: '11019', name: 'Konark Express', route: 'CSMT ↔ BBS (via SC, NDD)' },
+  { number: '11020', name: 'Konark Express', route: 'BBS ↔ CSMT (via NDD, SC)' },
+  { number: '18519', name: 'LTT Visakhapatnam Express', route: 'VSKP ↔ LTT (via NDD, CHZ)' },
+  { number: '18520', name: 'LTT Visakhapatnam Express', route: 'LTT ↔ VSKP (via CHZ, NDD)' },
+  { number: '12739', name: 'Visakhapatnam Garib Rath', route: 'SC ↔ VSKP (via NDD)' },
+  { number: '12740', name: 'Secunderabad Garib Rath', route: 'VSKP ↔ SC (via NDD)' },
+  { number: '17045', name: 'East Coast Express', route: 'CHZ ↔ HWH (via NDD)' },
+  { number: '17046', name: 'East Coast Express', route: 'HWH ↔ CHZ (via NDD)' },
+  { number: '12775', name: 'Cocanada AC Express', route: 'LPI ↔ COA (via SC, NDD)' },
+  { number: '12776', name: 'Cocanada AC Express', route: 'COA ↔ LPI (via NDD, SC)' },
+  { number: '20707', name: 'SC VSKP Vande Bharat', route: 'SC ↔ VSKP (via NDD)' },
+  { number: '20708', name: 'VSKP SC Vande Bharat', route: 'VSKP ↔ SC (via NDD)' },
+  // Nidadavolu <-> Tirupati (and vice versa) & Hyderabad <-> Tirupati
+  { number: '17250', name: 'Kakatiya Express', route: 'CCT ↔ TPTY (via NDD)' },
+  { number: '17249', name: 'Tirupati Kakatiya Express', route: 'TPTY ↔ CCT (via NDD)' },
+  { number: '17210', name: 'Seshadri Express', route: 'CCT ↔ SMVB (via NDD, TPTY)' },
+  { number: '17209', name: 'Seshadri Express', route: 'SMVB ↔ CCT (via TPTY, NDD)' },
+  { number: '17487', name: 'Tirumala Express', route: 'TPTY ↔ KRPU (via NDD)' },
+  { number: '17488', name: 'Tirumala Express', route: 'KRPU ↔ TPTY (via NDD)' },
+  { number: '17479', name: 'Puri Tirupati Express', route: 'PURI ↔ TPTY (via NDD)' },
+  { number: '17480', name: 'Tirupati Puri Express', route: 'TPTY ↔ PURI (via NDD)' },
+  { number: '17481', name: 'Bilaspur Tirupati Express', route: 'BSP ↔ TPTY (via NDD)' },
+  { number: '17482', name: 'Tirupati Bilaspur Express', route: 'TPTY ↔ BSP (via NDD)' },
+  { number: '17239', name: 'Simhadri Express', route: 'GNT ↔ VSKP (via NDD)' },
+  { number: '17240', name: 'Simhadri Express', route: 'VSKP ↔ GNT (via NDD)' },
+  { number: '12733', name: 'Narayanadri Express', route: 'TPTY ↔ LPI (via SC)' },
+  { number: '12734', name: 'Narayanadri Express', route: 'LPI ↔ TPTY (via SC)' },
+  { number: '12763', name: 'Padmavati Express', route: 'TPTY ↔ SC' },
+  { number: '12764', name: 'Padmavati Express', route: 'SC ↔ TPTY' },
+  { number: '12769', name: 'Seven Hills Express', route: 'TPTY ↔ SC' },
+  { number: '12770', name: 'Seven Hills Express', route: 'SC ↔ TPTY' }
+];
+
+function seedTrainNamesDirectory() {
+  if (typeof FirebaseManager === 'undefined') return;
+  const map = FirebaseManager._loadTrainNamesLocal();
+  let changed = false;
+  const addIfMissing = (num, name) => {
+    const n = String(num || '').trim();
+    const nm = String(name || '').trim();
+    if (!n || !nm || FirebaseManager._isGenericTrainName(n, nm)) return;
+    if (!map[n] || FirebaseManager._isGenericTrainName(n, map[n].name)) {
+      map[n] = { name: nm, updatedAt: new Date().toISOString() };
+      changed = true;
+    }
+  };
+  MAJOR_TRAIN_DIRECTORY.forEach(t => addIfMissing(t.number, t.name));
+  if (Array.isArray(window.POPULAR_TRAINS)) {
+    window.POPULAR_TRAINS.forEach(t => addIfMissing(t.number, t.name));
+  }
+  if (changed) {
+    try { localStorage.setItem('train_names_db', JSON.stringify(map)); } catch {}
+  }
+}
+
+function getAllKnownTrains() {
+  const byNum = new Map();
+  MAJOR_TRAIN_DIRECTORY.forEach(t => byNum.set(t.number, { ...t }));
+  if (Array.isArray(window.POPULAR_TRAINS)) {
+    window.POPULAR_TRAINS.forEach(t => {
+      if (!byNum.has(t.number)) byNum.set(t.number, { number: t.number, name: t.name, route: t.route || '' });
+    });
+  }
+  if (typeof FirebaseManager !== 'undefined') {
+    const map = FirebaseManager._loadTrainNamesLocal();
+    Object.entries(map).forEach(([num, info]) => {
+      if (!info?.name || FirebaseManager._isGenericTrainName(num, info.name)) return;
+      const existing = byNum.get(num);
+      byNum.set(num, { number: num, name: info.name, route: existing?.route || '' });
+    });
+  }
+  return Array.from(byNum.values());
+}
+
 function setupTrainTab() {
+  seedTrainNamesDirectory();
   const trainForm = document.getElementById('train-number-form');
   const trainInput = document.getElementById('train-number-input');
+  const suggBox = document.getElementById('train-search-suggestions');
   const boardingSelect = document.getElementById('train-boarding-select');
   const boardingDateInput = document.getElementById('train-boarding-date');
   const pnrForm = document.getElementById('pnr-form');
@@ -309,18 +395,85 @@ function setupTrainTab() {
   if (trainForm && !trainForm.dataset.setup) {
     trainForm.dataset.setup = '1';
 
-    // Submit handler for Train Number form
-    trainForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const num = trainInput?.value.trim();
-      if (num) await fetchAndDisplayTrainSchedule(num);
+    const hideSuggestions = () => suggBox?.classList.add('hidden');
+
+    const renderSuggestions = (query) => {
+      if (!suggBox) return;
+      const q = String(query || '').trim().toLowerCase();
+      if (q.length < 2) {
+        hideSuggestions();
+        return;
+      }
+      const matches = getAllKnownTrains().filter(t =>
+        t.number.includes(q) ||
+        t.name.toLowerCase().includes(q) ||
+        (t.route && t.route.toLowerCase().includes(q))
+      ).slice(0, 8);
+
+      if (matches.length === 0) {
+        hideSuggestions();
+        return;
+      }
+      suggBox.innerHTML = matches.map(m => `
+        <div class="suggestion-item" data-train-no="${escapeHtml(m.number)}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <span class="font-mono font-bold text-accent">${escapeHtml(m.number)}</span>
+            <span class="font-semibold text-primary ml-2">${escapeHtml(m.name)}</span>
+          </div>
+          ${m.route ? `<span class="text-xs text-muted">${escapeHtml(m.route)}</span>` : ''}
+        </div>
+      `).join('');
+      suggBox.classList.remove('hidden');
+    };
+
+    suggBox?.addEventListener('click', async (e) => {
+      const item = e.target.closest('.suggestion-item[data-train-no]');
+      if (!item) return;
+      const num = item.getAttribute('data-train-no');
+      if (trainInput) trainInput.value = num;
+      hideSuggestions();
+      await fetchAndDisplayTrainSchedule(num);
     });
 
-    // Auto-fetch on typing 5 digits
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#train-number-form')) hideSuggestions();
+    });
+
+    // Submit handler for Train Name or Train Number
+    trainForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideSuggestions();
+      const raw = (trainInput?.value || '').trim();
+      if (!raw) return;
+      if (/^\d{3,6}$/.test(raw)) {
+        await fetchAndDisplayTrainSchedule(raw);
+        return;
+      }
+      // Search by Train Name in known DB
+      const q = raw.toLowerCase();
+      const all = getAllKnownTrains();
+      const exact = all.find(t => t.name.toLowerCase() === q)
+        || all.find(t => t.name.toLowerCase().startsWith(q))
+        || all.find(t => t.name.toLowerCase().includes(q));
+      if (exact) {
+        if (trainInput) trainInput.value = exact.number;
+        UI.toast(`Matched "${exact.name}" → Train ${exact.number}`, 'success');
+        await fetchAndDisplayTrainSchedule(exact.number);
+      } else {
+        UI.toast(`"${raw}" not in DB yet — please enter its 5-digit Train Number once to save it!`, 'warning');
+        trainInput?.focus();
+        trainInput?.select();
+      }
+    });
+
+    // Auto-suggest while typing; auto-fetch on exact 5 digits
     trainInput?.addEventListener('input', async (e) => {
       const val = e.target.value.trim();
-      if (val.length === 5 && /^\d{5}$/.test(val)) {
+      if (/^\d{5}$/.test(val)) {
+        hideSuggestions();
         await fetchAndDisplayTrainSchedule(val);
+      } else {
+        renderSuggestions(val);
       }
     });
 
@@ -412,6 +565,9 @@ async function fetchAndDisplayTrainSchedule(trainNumber) {
 
   const trainData = res.data;
   AppState.currentTrainSchedule = trainData;
+  if (typeof FirebaseManager !== 'undefined' && trainData.train_name && !FirebaseManager._isGenericTrainName(trainNumber, trainData.train_name)) {
+    FirebaseManager._saveTrainNameLocal(trainNumber, trainData.train_name);
+  }
 
   // Render Train Banner
   const dispNum = document.getElementById('disp-train-number');

@@ -27,9 +27,9 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" />
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/themes.css?v=3.3.0" />
-  <link rel="stylesheet" href="css/main.css?v=3.3.0" />
-  <link rel="stylesheet" href="css/animations.css?v=3.3.0" />
+  <link rel="stylesheet" href="css/themes.css?v=3.3.1" />
+  <link rel="stylesheet" href="css/main.css?v=3.3.1" />
+  <link rel="stylesheet" href="css/animations.css?v=3.3.1" />
 
   <style>
     /* ── Inline critical styles ── */
@@ -370,13 +370,14 @@
             <div class="section-pill">🚆 Step 1: Enter Train Number</div>
             <form id="train-number-form" class="mt-2">
               <div class="input-group mb-3">
-                <label class="input-label" for="train-number-input">Train Number (5 digits)</label>
-                <div style="display:flex;gap:8px;">
-                  <input type="tel" id="train-number-input" class="input-field font-mono text-lg font-bold"
-                    placeholder="e.g. 12723 or 12625" maxlength="5" pattern="[0-9]{5}" inputmode="numeric" required />
+                <label class="input-label" for="train-number-input">Train Name or Number (e.g., Kakatiya, Godavari, 17250)</label>
+                <div style="display:flex;gap:8px;position:relative;">
+                  <input type="text" id="train-number-input" class="input-field font-mono text-base font-bold"
+                    placeholder="Train Name or 5-digit No" autocomplete="off" required />
                   <button type="submit" id="fetch-train-btn" class="btn btn-primary" style="white-space:nowrap;padding:0 18px;">
                     <span>Fetch Route →</span>
                   </button>
+                  <div id="train-search-suggestions" class="suggestions-box hidden"></div>
                 </div>
               </div>
             </form>
@@ -1497,7 +1498,7 @@
             <div class="stack stack-sm">
               <div class="row row-between">
                 <span class="text-xs text-muted">Version</span>
-                <span class="text-xs font-mono">3.3.0</span>
+                <span class="text-xs font-mono">3.3.1</span>
               </div>
               <div class="row row-between">
                 <span class="text-xs text-muted">ARP Days</span>
@@ -1565,15 +1566,15 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=3.3.0"></script>
-<script src="js/festivals.js?v=3.3.0"></script>
-<script src="js/firebase-config.js?v=3.3.0"></script>
-<script src="js/train-api.js?v=3.3.0"></script>
-<script src="js/coach-layout.js?v=3.3.0"></script>
-<script src="js/events-manager.js?v=3.3.0"></script>
-<script src="js/ui-components.js?v=3.3.0"></script>
-<script src="js/app.js?v=3.3.0"></script>
-<script src="js/ticket-studio.js?v=3.3.0"></script>
+<script src="js/arp-calculator.js?v=3.3.1"></script>
+<script src="js/festivals.js?v=3.3.1"></script>
+<script src="js/firebase-config.js?v=3.3.1"></script>
+<script src="js/train-api.js?v=3.3.1"></script>
+<script src="js/coach-layout.js?v=3.3.1"></script>
+<script src="js/events-manager.js?v=3.3.1"></script>
+<script src="js/ui-components.js?v=3.3.1"></script>
+<script src="js/app.js?v=3.3.1"></script>
+<script src="js/ticket-studio.js?v=3.3.1"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──
