@@ -373,7 +373,7 @@
     });
   }
 
-  function updateGeneratorPreview() {
+  function updateGeneratorPreview(syncToCloud = true) {
     const formatted = buildFormattedAlertText(genState);
     const bubbleEl = document.getElementById('previewBubbleText');
     const rawEl = document.getElementById('previewRawTextarea');
@@ -381,9 +381,15 @@
     if (bubbleEl) bubbleEl.textContent = formatted;
     if (rawEl) rawEl.value = formatted;
     if (charEl) charEl.textContent = `${formatted.length} chars`;
+    if (syncToCloud) {
+      genState.updatedAt = new Date().toISOString();
+    }
     try {
       localStorage.setItem(STORAGE_KEYS.GENERATOR_LIVE, JSON.stringify(genState));
     } catch (e) {}
+    if (syncToCloud && window.FirebaseManager && typeof window.FirebaseManager.syncSingleDocLocal === 'function') {
+      window.FirebaseManager.syncSingleDocLocal('generator_live', genState, false, 1200);
+    }
   }
 
   function parseMoneyValue(val) {
@@ -400,7 +406,7 @@
     } catch (e) {}
   }
 
-  function syncTicketToMoneyLedger(ticket, shouldSave = true) {
+  function syncTicketToMoneyLedger(ticket, shouldSave = true, syncToCloud = false) {
     if (!ticket || !ticket.id) return;
     const idx = moneyLedger.findIndex(m => m && m.ticketId === ticket.id);
     const existing = idx >= 0 ? moneyLedger[idx] : {};
@@ -420,24 +426,48 @@
       hideSpent: !!existing.hideSpent,
       hideEarned: !!existing.hideEarned,
       hideWasted: !!existing.hideWasted,
-      updatedAt: existing.updatedAt || new Date().toISOString()
+      updatedAt: syncToCloud ? new Date().toISOString() : (existing.updatedAt || ticket.updatedAt || new Date().toISOString())
     };
     if (idx >= 0) moneyLedger[idx] = entry;
     else moneyLedger.unshift(entry);
     if (shouldSave) saveMoneyLedger();
+    if (syncToCloud && window.FirebaseManager && typeof window.FirebaseManager.queueUpsert === 'function') {
+      window.FirebaseManager.queueUpsert('money_ledger', entry.ticketId, entry);
+    }
   }
 
   function syncAllTicketsToLedger() {
-    tickets.forEach(t => syncTicketToMoneyLedger(t, false));
+    tickets.forEach(t => syncTicketToMoneyLedger(t, false, false));
     saveMoneyLedger();
   }
 
+  function queueTicketCloudUpsert(ticket) {
+    if (!ticket || !ticket.id) return;
+    ticket.updatedAt = new Date().toISOString();
+    if (window.FirebaseManager && typeof window.FirebaseManager.queueUpsert === 'function') {
+      window.FirebaseManager.queueUpsert('tickets', ticket.id, ticket);
+    }
+  }
+
+  function queueTicketCloudDelete(ticketId) {
+    if (!ticketId) return;
+    if (window.FirebaseManager && typeof window.FirebaseManager.queueDelete === 'function') {
+      window.FirebaseManager.queueDelete('tickets', ticketId);
+    }
+  }
+
   /* ── Tab 5: Ticket Tracker Logic ── */
-  function saveTicketsToStorage() {
+  function saveTicketsToStorage(options = {}) {
     try {
       localStorage.setItem(STORAGE_KEYS.TICKETS_DATA, JSON.stringify(tickets));
     } catch (e) {}
-    syncAllTicketsToLedger();
+    if (!options.skipLedgerSync) {
+      if (options.changedTicket) {
+        syncTicketToMoneyLedger(options.changedTicket, true, true);
+      } else if (!options.skipFullLedgerSync) {
+        syncAllTicketsToLedger();
+      }
+    }
     const badge = document.getElementById('ticketCountBadge');
     if (badge) badge.textContent = `${tickets.length} Ticket${tickets.length === 1 ? '' : 's'}`;
     renderAnalyticsCharts();
@@ -960,15 +990,21 @@
   }
 
   function deleteMoneyLogEntry(ticketId, section) {
-    const entry = moneyLedger.find(m => m.ticketId === ticketId);
+    const entry = moneyLedger.find(m => m && m.ticketId === ticketId);
     if (!entry) return;
     if (section === 'spent') entry.hideSpent = true;
     if (section === 'earned') entry.hideEarned = true;
     if (section === 'wasted') entry.hideWasted = true;
+    entry.updatedAt = new Date().toISOString();
 
     const stillInTickets = tickets.some(t => t.id === ticketId);
     if (!stillInTickets && entry.hideSpent && entry.hideEarned && entry.hideWasted) {
-      moneyLedger = moneyLedger.filter(m => m.ticketId !== ticketId);
+      moneyLedger = moneyLedger.filter(m => m && m.ticketId !== ticketId);
+      if (window.FirebaseManager && typeof window.FirebaseManager.queueDelete === 'function') {
+        window.FirebaseManager.queueDelete('money_ledger', ticketId);
+      }
+    } else if (window.FirebaseManager && typeof window.FirebaseManager.queueUpsert === 'function') {
+      window.FirebaseManager.queueUpsert('money_ledger', ticketId, entry);
     }
     saveMoneyLedger();
     renderAnalyticsCharts();
@@ -1088,8 +1124,12 @@
 
     document.getElementById('btnSaveDraft')?.addEventListener('click', () => {
       try {
-        localStorage.setItem(STORAGE_KEYS.GENERATOR_DRAFT, JSON.stringify(genState));
-        notify('Draft saved locally!', 'success');
+        const draftPayload = { ...genState, updatedAt: new Date().toISOString() };
+        localStorage.setItem(STORAGE_KEYS.GENERATOR_DRAFT, JSON.stringify(draftPayload));
+        if (window.FirebaseManager && typeof window.FirebaseManager.syncSingleDocLocal === 'function') {
+          window.FirebaseManager.syncSingleDocLocal('generator_draft', draftPayload, false, 300);
+        }
+        notify('Draft saved locally & queued for cloud!', 'success');
       } catch (e) {
         notify('Could not save draft', 'warning');
       }
@@ -1227,10 +1267,12 @@
         type: (fd.get('type') || '-').toString().trim() || '-',
         pnr: (fd.get('pnr') || '').toString().trim(),
         train: (fd.get('train') || '').toString().trim(),
-        bookedBy: bookedByVal
+        bookedBy: bookedByVal,
+        updatedAt: new Date().toISOString()
       };
       tickets.unshift(newTicket);
-      saveTicketsToStorage();
+      queueTicketCloudUpsert(newTicket);
+      saveTicketsToStorage({ changedTicket: newTicket });
       renderTicketsTable();
       addForm.reset();
       if (addDateInput) addDateInput.value = getTodayISODate();
@@ -1260,7 +1302,8 @@
         const ticket = tickets.find(t => t.id === id);
         if (ticket) {
           ticket.bookedBy = bookedSelect.value;
-          saveTicketsToStorage();
+          queueTicketCloudUpsert(ticket);
+          saveTicketsToStorage({ changedTicket: ticket });
           renderTicketsTable();
           notify(`Login updated to ${bookedSelect.value}`, 'success');
         }
@@ -1281,7 +1324,8 @@
           } else {
             ticket.sellPrice = 'NA';
           }
-          saveTicketsToStorage();
+          queueTicketCloudUpsert(ticket);
+          saveTicketsToStorage({ changedTicket: ticket });
           renderTicketsTable();
           notify(`Task updated to ${newTask.toUpperCase()}`, 'success');
         }
@@ -1296,7 +1340,8 @@
       const ticket = tickets.find(t => t.id === id);
       if (ticket && ticket.date !== newIso) {
         ticket.date = newIso;
-        saveTicketsToStorage();
+        queueTicketCloudUpsert(ticket);
+        saveTicketsToStorage({ changedTicket: ticket });
         renderTicketsTable();
         notify(`Updated date to ${formatISOToHumanSublabel(newIso)}`, 'success');
       }
@@ -1310,7 +1355,8 @@
         const ticket = tickets.find(t => t.id === id);
         if (ticket && val) {
           ticket.bookedBy = val;
-          saveTicketsToStorage();
+          queueTicketCloudUpsert(ticket);
+          saveTicketsToStorage({ changedTicket: ticket });
           notify(`Login updated to ${val}`, 'success');
         }
         renderTicketsTable();
@@ -1327,7 +1373,8 @@
       const ticket = tickets.find(t => t.id === id);
       if (ticket && ticket[col] !== newVal) {
         ticket[col] = newVal;
-        saveTicketsToStorage();
+        queueTicketCloudUpsert(ticket);
+        saveTicketsToStorage({ changedTicket: ticket });
         if (['coach', 'name', 'src', 'dest', 'price', 'sellPrice'].includes(col)) {
           renderTicketsTable();
         }
@@ -1393,7 +1440,8 @@
         useTicketInGenerator(id);
       } else if (action === 'delete-row') {
         tickets = tickets.filter(t => t.id !== id);
-        saveTicketsToStorage();
+        queueTicketCloudDelete(id);
+        saveTicketsToStorage({ skipLedgerSync: true });
         renderTicketsTable();
         notify('Ticket row removed', 'success');
       }
@@ -1467,20 +1515,22 @@
         notify('Select a cutoff date first', 'warning');
         return;
       }
-      const beforeCount = tickets.length;
+      const removedItems = tickets.filter(t => (t.date || '') < cutoffISO);
       tickets = tickets.filter(t => (t.date || '') >= cutoffISO);
-      const removed = beforeCount - tickets.length;
-      saveTicketsToStorage();
+      removedItems.forEach(t => queueTicketCloudDelete(t.id));
+      const removed = removedItems.length;
+      saveTicketsToStorage({ skipLedgerSync: true });
       renderTicketsTable();
       notify(removed > 0 ? `Deleted ${removed} ticket(s) before ${cutoffISO}` : `No tickets older than ${cutoffISO}`, 'success');
     });
 
     document.getElementById('btnRemovePastTickets')?.addEventListener('click', () => {
       const todayISO = getTodayISODate();
-      const beforeCount = tickets.length;
+      const removedItems = tickets.filter(t => (t.date || '') < todayISO);
       tickets = tickets.filter(t => (t.date || '') >= todayISO);
-      const removed = beforeCount - tickets.length;
-      saveTicketsToStorage();
+      removedItems.forEach(t => queueTicketCloudDelete(t.id));
+      const removed = removedItems.length;
+      saveTicketsToStorage({ skipLedgerSync: true });
       renderTicketsTable();
       notify(removed > 0 ? `Removed ${removed} past ticket(s) before ${todayISO}` : `All tickets are on or after ${todayISO}`, 'success');
     });
@@ -1501,7 +1551,7 @@
     });
   }
 
-  function initTicketStudio() {
+  function loadAllStateFromLocal() {
     try {
       const savedGen = localStorage.getItem(STORAGE_KEYS.GENERATOR_LIVE);
       if (savedGen) {
@@ -1546,6 +1596,30 @@
     } catch (e) {
       tickets = structuredClone(DEFAULT_TICKETS);
     }
+  }
+
+  function reloadFromCloudSync(sections) {
+    loadAllStateFromLocal();
+    if (!Array.isArray(sections) || sections.includes('generator_live')) {
+      syncGeneratorInputsFromState();
+      updateGeneratorPreview(false);
+    }
+    if (!Array.isArray(sections) || sections.includes('tickets')) {
+      const badge = document.getElementById('ticketCountBadge');
+      if (badge) badge.textContent = `${tickets.length} Ticket${tickets.length === 1 ? '' : 's'}`;
+      renderTicketsTable();
+    }
+    if (!Array.isArray(sections) || sections.includes('money_ledger') || sections.includes('tickets')) {
+      renderAnalyticsCharts();
+      const logsModal = document.getElementById('money-logs-modal');
+      if (logsModal && logsModal.classList.contains('open')) {
+        renderMoneyLogsList(activeLogSection, false);
+      }
+    }
+  }
+
+  function initTicketStudio() {
+    loadAllStateFromLocal();
 
     const tsEl = document.getElementById('previewTimeStamp');
     if (tsEl) {
@@ -1553,13 +1627,23 @@
     }
 
     syncGeneratorInputsFromState();
-    updateGeneratorPreview();
+    updateGeneratorPreview(false);
     saveTicketsToStorage();
     renderTicketsTable();
     renderAnalyticsCharts();
     bindEvents();
+
+    window.addEventListener('cloud-sync-updated', (e) => {
+      reloadFromCloudSync(e?.detail?.sections);
+    });
   }
 
-  window.TicketStudio = { init: initTicketStudio, renderTicketsTable, renderAnalyticsCharts, aggregatePnrPassengers };
+  window.TicketStudio = {
+    init: initTicketStudio,
+    renderTicketsTable,
+    renderAnalyticsCharts,
+    aggregatePnrPassengers,
+    reloadFromCloudSync
+  };
   window.addEventListener('DOMContentLoaded', initTicketStudio);
 })();

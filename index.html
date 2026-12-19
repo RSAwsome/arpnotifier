@@ -27,9 +27,9 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" />
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/themes.css?v=3.2.0" />
-  <link rel="stylesheet" href="css/main.css?v=3.2.0" />
-  <link rel="stylesheet" href="css/animations.css?v=3.2.0" />
+  <link rel="stylesheet" href="css/themes.css?v=3.2.1" />
+  <link rel="stylesheet" href="css/main.css?v=3.2.1" />
+  <link rel="stylesheet" href="css/animations.css?v=3.2.1" />
 
   <style>
     /* ── Inline critical styles ── */
@@ -181,6 +181,10 @@
       </div>
     </div>
     <div class="top-nav-right">
+      <button id="cloud-sync-pill" type="button" class="cloud-sync-pill" title="Cloud Sync Status" aria-label="Cloud Sync Status">
+        <span id="cloud-sync-dot" class="cloud-sync-dot"></span>
+        <span id="cloud-sync-text">Cloud</span>
+      </button>
       <button id="install-btn" class="icon-btn hidden" title="Install App" aria-label="Install App">📲</button>
       <button id="theme-toggle" class="icon-btn" title="Toggle Theme" aria-label="Toggle Theme">☀️</button>
       <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings">⚙️</button>
@@ -1291,6 +1295,36 @@
           </div>
         </div>
 
+        <!-- Cloud Sync (Offline-First + Firebase) -->
+        <div class="glass-card" style="padding:14px;border-radius:14px;">
+          <div class="card-content">
+            <div class="row row-between mb-2">
+              <p class="text-sm font-bold text-primary">☁️ Cloud Sync (Firebase)</p>
+              <span id="sync-status-badge" class="badge" style="font-size:10px;">Idle</span>
+            </div>
+            <p class="text-xs text-muted mb-2">Saves instantly to your browser when offline and automatically pushes &amp; merges with Firebase when back online.</p>
+            <div class="stack stack-sm mb-3">
+              <div class="row row-between">
+                <span class="text-xs text-muted">Pending Queue</span>
+                <span id="sync-pending-count" class="text-xs font-mono font-bold text-primary">0 pending</span>
+              </div>
+              <div class="row row-between">
+                <span class="text-xs text-muted">Last Synced</span>
+                <span id="sync-last-time" class="text-xs font-mono text-secondary">Never</span>
+              </div>
+              <div class="row row-between">
+                <span class="text-xs text-muted">Local Backup</span>
+                <span id="sync-local-counts" class="text-xs font-mono text-secondary">—</span>
+              </div>
+              <p id="sync-error-msg" class="text-xs hidden" style="color:#f87171;word-break:break-word;"></p>
+            </div>
+            <div class="grid-2" style="gap:8px;">
+              <button type="button" id="btn-sync-now" class="btn btn-primary btn-sm">🔄 Sync Now</button>
+              <button type="button" id="btn-upload-all-cloud" class="btn btn-glass btn-sm">⬆️ Backup All</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Theme & Preferences -->
         <div class="glass-card" style="padding:14px;border-radius:14px;">
           <div class="card-content">
@@ -1319,7 +1353,7 @@
               </div>
               <div class="row row-between">
                 <span class="text-xs text-muted">Data Storage</span>
-                <span class="text-xs text-muted">Local + Cloud Sync</span>
+                <span id="sync-data-storage-label" class="text-xs text-muted">Local + Firebase Auto-Sync</span>
               </div>
             </div>
           </div>
@@ -1331,15 +1365,15 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=3.2.0"></script>
-<script src="js/festivals.js?v=3.2.0"></script>
-<script src="js/firebase-config.js?v=3.2.0"></script>
-<script src="js/train-api.js?v=3.2.0"></script>
-<script src="js/coach-layout.js?v=3.2.0"></script>
-<script src="js/events-manager.js?v=3.2.0"></script>
-<script src="js/ui-components.js?v=3.2.0"></script>
-<script src="js/app.js?v=3.2.0"></script>
-<script src="js/ticket-studio.js?v=3.2.0"></script>
+<script src="js/arp-calculator.js?v=3.2.1"></script>
+<script src="js/festivals.js?v=3.2.1"></script>
+<script src="js/firebase-config.js?v=3.2.1"></script>
+<script src="js/train-api.js?v=3.2.1"></script>
+<script src="js/coach-layout.js?v=3.2.1"></script>
+<script src="js/events-manager.js?v=3.2.1"></script>
+<script src="js/ui-components.js?v=3.2.1"></script>
+<script src="js/app.js?v=3.2.1"></script>
+<script src="js/ticket-studio.js?v=3.2.1"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

@@ -121,6 +121,9 @@
       if (parsed) map[num] = parsed;
       else delete map[num];
       localStorage.setItem('tas_custom_rakes_v1', JSON.stringify(map));
+      if (window.FirebaseManager && typeof window.FirebaseManager.syncSingleDocLocal === 'function') {
+        window.FirebaseManager.syncSingleDocLocal('custom_rakes', map, true, 500);
+      }
     } catch {}
     return parsed;
   }

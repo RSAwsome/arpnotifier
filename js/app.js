@@ -33,12 +33,36 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupSettingsModal();
   startGlobalCountdown();
 
-  // Async cloud sync in background
+  // Async cloud sync in background (local UI renders immediately first)
   try {
-    await FirebaseManager.init();
-    await EventsManager.init();
+    FirebaseManager.startAutoSync();
+    setupCloudSyncUI();
+    EventsManager.events = FirebaseManager._loadEventsLocal();
     renderDashboard();
     renderCalendar();
+
+    window.addEventListener('cloud-sync-updated', (e) => {
+      const sections = e?.detail?.sections || [];
+      if (sections.includes('events')) {
+        EventsManager.events = FirebaseManager._loadEventsLocal();
+        renderDashboard();
+        renderCalendar();
+        if (typeof renderMonthEvents === 'function') renderMonthEvents();
+        if (typeof renderAllEvents === 'function') renderAllEvents();
+      }
+      if (sections.includes('custom_rakes') && typeof renderTrainCoachSection === 'function') {
+        renderTrainCoachSection();
+      }
+      updateCloudSyncCounts();
+    });
+
+    if (navigator.onLine !== false) {
+      await FirebaseManager.init();
+      await FirebaseManager.syncAll({ reason: 'boot' });
+      EventsManager.events = FirebaseManager._loadEventsLocal();
+      renderDashboard();
+      renderCalendar();
+    }
   } catch (err) {
     console.warn('Background sync deferred:', err);
   }
@@ -1804,6 +1828,134 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
+
+/* ── Cloud Sync UI (Top Nav Pill + Settings Card) ── */
+function formatSyncTime(isoStr) {
+  if (!isoStr) return 'Never';
+  try {
+    const dt = new Date(isoStr);
+    if (isNaN(dt.getTime())) return 'Never';
+    return dt.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return 'Never';
+  }
+}
+
+function updateCloudSyncCounts() {
+  const countsEl = document.getElementById('sync-local-counts');
+  if (!countsEl) return;
+  try {
+    const ev = JSON.parse(localStorage.getItem('user_events') || '[]');
+    const tk = JSON.parse(localStorage.getItem('tas_tickets_actual_date_v2') || '[]');
+    const ml = JSON.parse(localStorage.getItem('tas_money_ledger_v1') || '[]');
+    countsEl.textContent = `${Array.isArray(ev) ? ev.length : 0} events • ${Array.isArray(tk) ? tk.length : 0} tickets • ${Array.isArray(ml) ? ml.length : 0} logs`;
+  } catch {
+    countsEl.textContent = '—';
+  }
+}
+
+function renderCloudSyncStatus(snap) {
+  const pill = document.getElementById('cloud-sync-pill');
+  const pillDot = document.getElementById('cloud-sync-dot');
+  const pillText = document.getElementById('cloud-sync-text');
+  const badge = document.getElementById('sync-status-badge');
+  const pendingEl = document.getElementById('sync-pending-count');
+  const lastEl = document.getElementById('sync-last-time');
+  const errEl = document.getElementById('sync-error-msg');
+  const descEl = document.getElementById('sync-data-storage-label');
+
+  const st = snap?.state || 'idle';
+  const pending = snap?.pendingCount || 0;
+
+  let dotColor = '#94a3b8';
+  let shortLabel = 'Cloud';
+  let badgeText = 'Idle';
+  let badgeClass = 'badge';
+
+  if (st === 'offline') {
+    dotColor = '#fbbf24';
+    shortLabel = pending > 0 ? `Offline (${pending})` : 'Offline';
+    badgeText = 'Offline • Local';
+    badgeClass = 'badge badge-warning';
+  } else if (st === 'syncing') {
+    dotColor = '#60a5fa';
+    shortLabel = 'Syncing…';
+    badgeText = 'Syncing…';
+    badgeClass = 'badge badge-accent';
+  } else if (st === 'pending') {
+    dotColor = '#fbbf24';
+    shortLabel = `${pending} queued`;
+    badgeText = `${pending} Waiting`;
+    badgeClass = 'badge badge-warning';
+  } else if (st === 'synced') {
+    dotColor = '#34d399';
+    shortLabel = 'Synced';
+    badgeText = 'Synced';
+    badgeClass = 'badge badge-success';
+  } else if (st === 'error') {
+    dotColor = '#f87171';
+    shortLabel = pending > 0 ? `Retry (${pending})` : 'Retry';
+    badgeText = 'Sync Error';
+    badgeClass = 'badge badge-error';
+  }
+
+  if (pillDot) pillDot.style.background = dotColor;
+  if (pillText) pillText.textContent = shortLabel;
+  if (pill) pill.title = `Cloud Sync: ${badgeText}${pending > 0 ? ` (${pending} queued)` : ''}`;
+  if (badge) { badge.className = badgeClass; badge.textContent = badgeText; badge.style.fontSize = '10px'; }
+  if (pendingEl) pendingEl.textContent = pending === 0 ? '0 pending' : `${pending} waiting to upload`;
+  if (lastEl) lastEl.textContent = formatSyncTime(snap?.lastSyncedAt);
+  if (descEl) descEl.textContent = st === 'offline' ? 'Offline (Saved in Browser)' : 'Local + Firebase Auto-Sync';
+  if (errEl) {
+    if (snap?.lastError && st === 'error') {
+      errEl.textContent = `Last error: ${snap.lastError}`;
+      errEl.classList.remove('hidden');
+    } else {
+      errEl.classList.add('hidden');
+    }
+  }
+  updateCloudSyncCounts();
+}
+
+function setupCloudSyncUI() {
+  if (!window.FirebaseManager || typeof window.FirebaseManager.onStatusChange !== 'function') return;
+  FirebaseManager.onStatusChange(renderCloudSyncStatus);
+
+  document.getElementById('cloud-sync-pill')?.addEventListener('click', () => {
+    updateCloudSyncCounts();
+    UI.openModal('settings-modal');
+  });
+
+  document.getElementById('settings-btn')?.addEventListener('click', () => {
+    updateCloudSyncCounts();
+  });
+
+  document.getElementById('btn-sync-now')?.addEventListener('click', async () => {
+    if (navigator.onLine === false) {
+      UI.toast('You are offline — changes stay safe locally and will auto-sync when back online.', 'warning');
+      return;
+    }
+    const res = await FirebaseManager.syncAll({ reason: 'manual' });
+    if (res?.ok) {
+      UI.toast('Cloud sync complete!', 'success');
+    } else if (res?.error) {
+      UI.toast(`Sync issue: ${res.error}`, 'warning');
+    }
+  });
+
+  document.getElementById('btn-upload-all-cloud')?.addEventListener('click', async () => {
+    if (navigator.onLine === false) {
+      UI.toast('No internet — connect to upload all local data to Firebase.', 'warning');
+      return;
+    }
+    const res = await FirebaseManager.uploadAllLocalToCloud();
+    if (res && res.remaining === 0) {
+      UI.toast(`Uploaded ${res.flushed} item(s) to Firebase!`, 'success');
+    } else {
+      UI.toast(`Uploaded ${res?.flushed || 0}, ${res?.remaining || 0} still queued.`, 'warning');
+    }
+  });
+}
 
 /* ── Settings Modal ── */
 function setupSettingsModal() {
