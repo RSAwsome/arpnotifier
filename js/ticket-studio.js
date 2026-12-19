@@ -73,8 +73,104 @@
   let tickets = [];
   let moneyLedger = [];
   let activeLogSection = 'spent';
+  let ticketViewMode = 'active'; // 'active' | 'archived'
+  let moneyFilter = { scope: 'all', month: 'all', task: 'all' };
   let sortState = { key: 'date', dir: 'asc' };
   let filterState = { search: '', task: 'all', fromDate: '', toDate: '', status: 'all', name: 'all', route: 'all' };
+
+  function isArchivedTicket(t) {
+    return String(t?.status || 'active').toLowerCase() === 'archived';
+  }
+
+  function isRealPnr(pnr) {
+    const clean = String(pnr || '').trim();
+    if (!/^\d{10}$/.test(clean)) return false;
+    if (/^412345\d{4}$/.test(clean)) return false; // skip legacy synthetic placeholders
+    return true;
+  }
+
+  function getTicketDedupKey(item) {
+    if (!item || typeof item !== 'object') return '';
+    if (isRealPnr(item.pnr)) {
+      return `pnr:${String(item.pnr).trim()}`;
+    }
+    const parts = [
+      item.trNo,
+      item.date,
+      item.src,
+      item.dest,
+      item.name,
+      item.seat,
+      parseMoneyValue(item.price) || 0
+    ].map(v => String(v ?? '').trim().toLowerCase());
+    return `fp:${parts.join('|')}`;
+  }
+
+  function getLedgerEntryStatus(entry) {
+    if (!entry || !entry.ticketId) return 'archived';
+    const match = tickets.find(t => t && t.id === entry.ticketId);
+    if (match && !isArchivedTicket(match)) return 'active';
+    return 'archived';
+  }
+
+  function getTicketCounts() {
+    let active = 0;
+    let archived = 0;
+    tickets.forEach(t => {
+      if (isArchivedTicket(t)) archived++;
+      else active++;
+    });
+    return { active, archived, total: tickets.length };
+  }
+
+  function formatMonthLabel(ym) {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '';
+    const [y, m] = ym.split('-').map(Number);
+    const name = SHORT_MONTH_NAMES[(m - 1)] || '';
+    return name ? `${name} ${y}` : ym;
+  }
+
+  function getAvailableMoneyMonths() {
+    const months = new Set();
+    moneyLedger.forEach(t => {
+      if (!t || typeof t !== 'object') return;
+      const d = String(t.date || '').trim();
+      if (/^\d{4}-\d{2}/.test(d)) months.add(d.slice(0, 7));
+    });
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
+  }
+
+  function matchesMoneyFilter(entry) {
+    if (!entry || typeof entry !== 'object') return false;
+    const status = getLedgerEntryStatus(entry);
+    if (moneyFilter.scope !== 'all' && status !== moneyFilter.scope) return false;
+    if (moneyFilter.month !== 'all') {
+      const d = String(entry.date || '').trim();
+      if (!d.startsWith(moneyFilter.month)) return false;
+    }
+    if (moneyFilter.task !== 'all' && normalizeTask(entry.task) !== moneyFilter.task) return false;
+    return true;
+  }
+
+  function updateTicketBadgeCounts() {
+    const { active, archived } = getTicketCounts();
+    const badge = document.getElementById('ticketCountBadge');
+    if (badge) {
+      badge.textContent = archived > 0
+        ? `${active} Active • ${archived} Archived`
+        : `${active} Ticket${active === 1 ? '' : 's'}`;
+    }
+    const tabActive = document.getElementById('btnTicketsViewActive');
+    const tabArchived = document.getElementById('btnTicketsViewArchived');
+    if (tabActive) {
+      tabActive.textContent = `Active (${active})`;
+      tabActive.classList.toggle('active', ticketViewMode === 'active');
+    }
+    if (tabArchived) {
+      tabArchived.textContent = `Archived (${archived})`;
+      tabArchived.classList.toggle('active', ticketViewMode === 'archived');
+    }
+  }
 
   function normalizeTask(val) {
     const v = String(val || '').trim().toLowerCase();
@@ -410,6 +506,7 @@
     if (!ticket || !ticket.id) return;
     const idx = moneyLedger.findIndex(m => m && m.ticketId === ticket.id);
     const existing = idx >= 0 ? moneyLedger[idx] : {};
+    const status = isArchivedTicket(ticket) ? 'archived' : 'active';
     const entry = {
       ticketId: ticket.id,
       trNo: ticket.trNo || '',
@@ -423,6 +520,7 @@
       sellPrice: ticket.sellPrice || 'NA',
       pnr: ticket.pnr || '',
       bookedBy: ticket.bookedBy || '9989',
+      status,
       hideSpent: !!existing.hideSpent,
       hideEarned: !!existing.hideEarned,
       hideWasted: !!existing.hideWasted,
@@ -456,6 +554,155 @@
     }
   }
 
+  function archiveTicket(ticketId) {
+    const ticket = tickets.find(t => t && t.id === ticketId);
+    if (!ticket) return false;
+    ticket.status = 'archived';
+    ticket.archivedAt = new Date().toISOString();
+    queueTicketCloudUpsert(ticket);
+    return true;
+  }
+
+  function restoreTicketFromArchiveOrLedger(ticketId) {
+    const existing = tickets.find(t => t && t.id === ticketId);
+    if (existing) {
+      existing.status = 'active';
+      delete existing.archivedAt;
+      queueTicketCloudUpsert(existing);
+      saveTicketsToStorage({ changedTicket: existing });
+      renderTicketsTable();
+      const logsModal = document.getElementById('money-logs-modal');
+      if (logsModal && logsModal.classList.contains('open')) renderMoneyLogsList(activeLogSection, false);
+      notify(`Restored ${existing.trNo || existing.train || 'ticket'} to Active Tickets!`, 'success');
+      return true;
+    }
+
+    // Legacy entry that only exists in moneyLedger (deleted before v3.2.2)
+    const entry = moneyLedger.find(m => m && m.ticketId === ticketId);
+    if (!entry) return false;
+    const restored = {
+      id: entry.ticketId,
+      trNo: entry.trNo || '',
+      date: entry.date || getTodayISODate(),
+      task: normalizeTask(entry.task),
+      src: entry.src || '',
+      dest: entry.dest || '',
+      name: entry.name || '',
+      price: entry.price || '',
+      sellPrice: entry.sellPrice || 'NA',
+      age: '',
+      coach: '',
+      seat: '',
+      type: '-',
+      pnr: entry.pnr || '',
+      train: entry.train || '',
+      bookedBy: entry.bookedBy || '9989',
+      status: 'active',
+      updatedAt: new Date().toISOString()
+    };
+    tickets.unshift(restored);
+    queueTicketCloudUpsert(restored);
+    saveTicketsToStorage({ changedTicket: restored });
+    renderTicketsTable();
+    const logsModal = document.getElementById('money-logs-modal');
+    if (logsModal && logsModal.classList.contains('open')) renderMoneyLogsList(activeLogSection, false);
+    notify(`Restored ${restored.trNo || restored.train || 'ticket'} from Money Logs!`, 'success');
+    return true;
+  }
+
+  function findDuplicateGroupsInLedger() {
+    const groups = new Map();
+    moneyLedger.forEach(entry => {
+      if (!entry || typeof entry !== 'object') return;
+      if (entry.hideSpent && entry.hideEarned && entry.hideWasted) return;
+      const key = getTicketDedupKey(entry);
+      if (!key) return;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(entry);
+    });
+    const dupGroups = [];
+    groups.forEach((items, key) => {
+      if (items.length > 1) dupGroups.push({ key, items });
+    });
+    return dupGroups;
+  }
+
+  function cleanDuplicateMoneyLogs() {
+    const dupGroups = findDuplicateGroupsInLedger();
+    if (dupGroups.length === 0) {
+      notify('No duplicate entries found!', 'success');
+      return;
+    }
+    let extraCount = 0;
+    let extraAmount = 0;
+    dupGroups.forEach(({ items }) => {
+      extraCount += items.length - 1;
+      const sorted = [...items].sort((a, b) => {
+        const sa = getLedgerEntryStatus(a) === 'active' ? 1 : 0;
+        const sb = getLedgerEntryStatus(b) === 'active' ? 1 : 0;
+        if (sb !== sa) return sb - sa;
+        return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+      });
+      sorted.slice(1).forEach(d => {
+        if (!d.hideSpent) extraAmount += (parseMoneyValue(d.price) || 0);
+      });
+    });
+
+    const msg = `Found ${extraCount} duplicate log entr${extraCount === 1 ? 'y' : 'ies'} across ${dupGroups.length} ticket group(s) (≈₹${Math.round(extraAmount).toLocaleString('en-IN')} overlap).\n\nKeep the newest Active record for each PNR/ticket and remove duplicates? (Changes sync to Firebase.)`;
+    if (typeof window.confirm === 'function' && !window.confirm(msg)) return;
+
+    const toDeleteIds = new Set();
+    dupGroups.forEach(({ items }) => {
+      const sorted = [...items].sort((a, b) => {
+        const sa = getLedgerEntryStatus(a) === 'active' ? 1 : 0;
+        const sb = getLedgerEntryStatus(b) === 'active' ? 1 : 0;
+        if (sb !== sa) return sb - sa;
+        const ra = isRealPnr(a.pnr) ? 1 : 0;
+        const rb = isRealPnr(b.pnr) ? 1 : 0;
+        if (rb !== ra) return rb - ra;
+        return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+      });
+      const keeper = sorted[0];
+      const extras = sorted.slice(1);
+      // Fill any blank details on keeper from duplicates
+      extras.forEach(d => {
+        if (!keeper.name && d.name) keeper.name = d.name;
+        if (!keeper.train && d.train) keeper.train = d.train;
+        if (!isRealPnr(keeper.pnr) && isRealPnr(d.pnr)) keeper.pnr = d.pnr;
+        if ((keeper.sellPrice === 'NA' || !keeper.sellPrice) && d.sellPrice && d.sellPrice !== 'NA') keeper.sellPrice = d.sellPrice;
+        if (!parseMoneyValue(keeper.price) && parseMoneyValue(d.price)) keeper.price = d.price;
+        toDeleteIds.add(d.ticketId);
+      });
+      keeper.updatedAt = new Date().toISOString();
+      if (window.FirebaseManager && typeof window.FirebaseManager.queueUpsert === 'function') {
+        window.FirebaseManager.queueUpsert('money_ledger', keeper.ticketId, keeper);
+      }
+    });
+
+    moneyLedger = moneyLedger.filter(m => m && !toDeleteIds.has(m.ticketId));
+    // Also archive any duplicate rows in tickets array if not the keeper
+    tickets.forEach(t => {
+      if (t && toDeleteIds.has(t.id)) {
+        t.status = 'archived';
+        t.archivedAt = new Date().toISOString();
+        queueTicketCloudUpsert(t);
+      }
+    });
+    toDeleteIds.forEach(id => {
+      if (window.FirebaseManager && typeof window.FirebaseManager.queueDelete === 'function') {
+        window.FirebaseManager.queueDelete('money_ledger', id);
+      }
+    });
+
+    saveMoneyLedger();
+    try { localStorage.setItem(STORAGE_KEYS.TICKETS_DATA, JSON.stringify(tickets)); } catch {}
+    updateTicketBadgeCounts();
+    renderTicketsTable();
+    renderAnalyticsCharts();
+    renderMoneyLogsList(activeLogSection, false);
+    notify(`Cleaned ${extraCount} duplicate entr${extraCount === 1 ? 'y' : 'ies'}!`, 'success');
+  }
+
   /* ── Tab 5: Ticket Tracker Logic ── */
   function saveTicketsToStorage(options = {}) {
     try {
@@ -468,8 +715,7 @@
         syncAllTicketsToLedger();
       }
     }
-    const badge = document.getElementById('ticketCountBadge');
-    if (badge) badge.textContent = `${tickets.length} Ticket${tickets.length === 1 ? '' : 's'}`;
+    updateTicketBadgeCounts();
     renderAnalyticsCharts();
   }
 
@@ -520,6 +766,8 @@
     const q = filterState.search.trim().toLowerCase();
 
     const filtered = tickets.filter(t => {
+      if (ticketViewMode === 'active' && isArchivedTicket(t)) return false;
+      if (ticketViewMode === 'archived' && !isArchivedTicket(t)) return false;
       const tTask = normalizeTask(t.task);
       if (q) {
         const humanSub = formatISOToHumanSublabel(t.date);
@@ -579,10 +827,13 @@
     if (!tbody) return;
 
     const todayISO = getTodayISODate();
+    const { active: activeCount, archived: archivedCount } = getTicketCounts();
+    const modeTotal = ticketViewMode === 'archived' ? archivedCount : activeCount;
     const visEl = document.getElementById('visibleRowCount');
     const totEl = document.getElementById('totalRowCount');
     if (visEl) visEl.textContent = rows.length;
-    if (totEl) totEl.textContent = tickets.length;
+    if (totEl) totEl.textContent = modeTotal;
+    updateTicketBadgeCounts();
 
     document.querySelectorAll('#tab-tickets th[data-sort]').forEach(th => {
       const col = th.getAttribute('data-sort');
@@ -617,9 +868,11 @@
     if (sortLbl) sortLbl.textContent = colDisplayNames[sortState.key] || comboVal;
 
     if (rows.length === 0) {
-      const emptyMsg = tickets.length === 0
-        ? 'No tickets yet. Tap <strong>+ Add Ticket</strong> to add your first ticket.'
-        : 'No tickets match your current filters. Tap <strong>Reset Filters</strong> or <strong>+ Add Ticket</strong>.';
+      const emptyMsg = ticketViewMode === 'archived'
+        ? 'No archived tickets yet. Deleting a ticket moves it here so Firebase &amp; Money history stay safe.'
+        : (modeTotal === 0
+            ? 'No active tickets yet. Tap <strong>+ Add Ticket</strong> or restore one from <strong>Archived</strong>.'
+            : 'No tickets match your current filters. Tap <strong>Reset Filters</strong> or <strong>+ Add Ticket</strong>.');
       tbody.innerHTML = `
         <tr>
           <td colspan="16" style="padding:32px 16px;text-align:center;color:var(--text-muted);">
@@ -723,14 +976,25 @@
           ${pnrCell}
           <td style="text-align:right;">
             <div class="row row-gap-xs" style="justify-content:flex-end;">
-              <button type="button" data-action="use-alert" data-id="${escapeHtml(ticket.id)}"
-                class="btn btn-primary btn-sm" style="padding:4px 8px;font-size:11px;" title="Use in Template Editor">
-                Use
-              </button>
-              <button type="button" data-action="delete-row" data-id="${escapeHtml(ticket.id)}"
-                class="icon-btn" style="width:28px;height:28px;border-radius:8px;font-size:13px;" title="Delete row">
-                🗑️
-              </button>
+              ${ticketViewMode === 'archived' ? `
+                <button type="button" data-action="restore-row" data-id="${escapeHtml(ticket.id)}"
+                  class="btn btn-primary btn-sm" style="padding:4px 8px;font-size:11px;" title="Restore to Active Tickets">
+                  ↩ Restore
+                </button>
+                <button type="button" data-action="delete-forever" data-id="${escapeHtml(ticket.id)}"
+                  class="icon-btn" style="width:28px;height:28px;border-radius:8px;font-size:13px;" title="Delete forever from Tickets & Firebase">
+                  🗑️
+                </button>
+              ` : `
+                <button type="button" data-action="use-alert" data-id="${escapeHtml(ticket.id)}"
+                  class="btn btn-primary btn-sm" style="padding:4px 8px;font-size:11px;" title="Use in Template Editor">
+                  Use
+                </button>
+                <button type="button" data-action="delete-row" data-id="${escapeHtml(ticket.id)}"
+                  class="icon-btn" style="width:28px;height:28px;border-radius:8px;font-size:13px;" title="Archive ticket (kept in Firebase & Money Logs)">
+                  📦
+                </button>
+              `}
             </div>
           </td>
         </tr>`;
@@ -798,14 +1062,68 @@
       <div class="tas-legend-list">${legendHtml}</div>`;
   }
 
+  function refreshMoneyFilterControls() {
+    const scopeBtns = document.querySelectorAll('[data-money-scope]');
+    scopeBtns.forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-money-scope') === moneyFilter.scope);
+    });
+
+    const monthSel = document.getElementById('moneyMonthFilter');
+    const modalMonthSel = document.getElementById('moneyLogsMonthFilter');
+    const months = getAvailableMoneyMonths();
+    const monthOptions = `<option value="all">All Months</option>` +
+      months.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(formatMonthLabel(m))}</option>`).join('');
+    [monthSel, modalMonthSel].forEach(sel => {
+      if (!sel) return;
+      sel.innerHTML = monthOptions;
+      sel.value = months.includes(moneyFilter.month) ? moneyFilter.month : 'all';
+    });
+    if (moneyFilter.month !== 'all' && !months.includes(moneyFilter.month)) moneyFilter.month = 'all';
+
+    const taskSel = document.getElementById('moneyTaskFilter');
+    if (taskSel) taskSel.value = moneyFilter.task;
+
+    // Count active vs archived spent logs for clear scope labels
+    let activeSpentCount = 0;
+    let archivedSpentCount = 0;
+    moneyLedger.forEach(t => {
+      if (!t || typeof t !== 'object' || t.hideSpent) return;
+      const p = parseMoneyValue(t.price);
+      if (isNaN(p) || p <= 0) return;
+      if (getLedgerEntryStatus(t) === 'active') activeSpentCount++;
+      else archivedSpentCount++;
+    });
+    const scopeHint = document.getElementById('money-scope-summary');
+    if (scopeHint) {
+      scopeHint.textContent = `${activeSpentCount} active • ${archivedSpentCount} archived`;
+    }
+    document.querySelectorAll('[data-money-scope="all"]').forEach(el => { el.textContent = `All-Time (${activeSpentCount + archivedSpentCount})`; });
+    document.querySelectorAll('[data-money-scope="active"]').forEach(el => { el.textContent = `Active (${activeSpentCount})`; });
+    document.querySelectorAll('[data-money-scope="archived"]').forEach(el => { el.textContent = `Archived (${archivedSpentCount})`; });
+
+    const dupBtn = document.getElementById('btnCleanMoneyDuplicates');
+    if (dupBtn) {
+      const dupGroups = findDuplicateGroupsInLedger();
+      const dupCount = dupGroups.reduce((s, g) => s + (g.items.length - 1), 0);
+      if (dupCount > 0) {
+        dupBtn.textContent = `🧹 Clean Dupes (${dupCount})`;
+        dupBtn.classList.remove('hidden');
+      } else {
+        dupBtn.classList.add('hidden');
+      }
+    }
+  }
+
   function renderAnalyticsCharts() {
+    refreshMoneyFilterControls();
+
     let spentSell = 0, spentSelf = 0, spentOthers = 0;
     let countSell = 0, countSelf = 0, countOthers = 0;
     const profitItems = [];
     const wastedItems = [];
 
     moneyLedger.forEach(t => {
-      if (!t || typeof t !== 'object') return;
+      if (!matchesMoneyFilter(t)) return;
       const price = parseMoneyValue(t.price);
       const sellPrice = parseMoneyValue(t.sellPrice);
       const taskVal = normalizeTask(t.task);
@@ -888,6 +1206,7 @@
 
   function renderMoneyLogsList(section, resetScroll = false) {
     activeLogSection = section;
+    refreshMoneyFilterControls();
     const titleEl = document.getElementById('money-logs-title');
     const subEl = document.getElementById('money-logs-subtitle');
     const listEl = document.getElementById('money-logs-list');
@@ -898,16 +1217,13 @@
       earned: '📈 Money Earned Logs (Profit)',
       wasted: '📉 Money Wasted Logs (Loss)'
     };
-    const subs = {
-      spent: 'All accumulated ticket costs (retained even if deleted from Tickets tab)',
-      earned: 'All accumulated profits where SellPrice > Price',
-      wasted: 'All accumulated losses where SellPrice < Price'
-    };
+    const scopeLabel = moneyFilter.scope === 'active'
+      ? 'Active tickets only'
+      : (moneyFilter.scope === 'archived' ? 'Archived tickets only' : 'All-Time (Active + Archived)');
     if (titleEl) titleEl.textContent = titles[section] || '📋 Money Logs';
-    if (subEl) subEl.textContent = subs[section] || '';
 
     const filtered = moneyLedger.filter(t => {
-      if (!t || typeof t !== 'object') return false;
+      if (!matchesMoneyFilter(t)) return false;
       const price = parseMoneyValue(t.price);
       const sellPrice = parseMoneyValue(t.sellPrice);
       if (section === 'spent') return !t.hideSpent && !isNaN(price) && price > 0;
@@ -929,11 +1245,12 @@
     }, 0);
     if (subEl) {
       const prefix = section === 'earned' ? '+₹' : (section === 'wasted' ? '-₹' : '₹');
-      subEl.textContent = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} • Total: ${prefix}${Math.round(sectionTotal).toLocaleString('en-IN')} • ${subs[section] || ''}`;
+      const monthTag = moneyFilter.month !== 'all' ? ` • ${formatMonthLabel(moneyFilter.month)}` : '';
+      subEl.textContent = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} • ${prefix}${Math.round(sectionTotal).toLocaleString('en-IN')} • ${scopeLabel}${monthTag}`;
     }
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `<p class="text-sm text-muted text-center" style="padding:24px 8px;">No logs in this section yet.</p>`;
+      listEl.innerHTML = `<p class="text-sm text-muted text-center" style="padding:24px 8px;">No logs match this filter.</p>`;
       if (resetScroll) listEl.scrollTop = 0;
       return;
     }
@@ -944,6 +1261,11 @@
       const taskVal = normalizeTask(t.task);
       const taskLabel = taskVal.toUpperCase();
       const taskColor = taskVal === 'sell' ? '#f87171' : (taskVal === 'self' ? '#34d399' : '#fb923c');
+      const entryStatus = getLedgerEntryStatus(t);
+      const statusBadge = entryStatus === 'active'
+        ? `<span class="tas-log-status tas-log-active">ACTIVE</span>`
+        : `<span class="tas-log-status tas-log-archived">ARCHIVED</span>`;
+      const pnrTag = isRealPnr(t.pnr) ? ` • PNR ${escapeHtml(t.pnr)}` : '';
 
       let amtHtml = '';
       if (section === 'spent') {
@@ -964,16 +1286,25 @@
                 <span class="font-mono text-xs font-bold text-accent">${escapeHtml(t.trNo || '—')}</span>
                 <span class="text-xs font-bold text-primary">${escapeHtml((t.src || '').toUpperCase())} → ${escapeHtml((t.dest || '').toUpperCase())}</span>
                 <span class="text-xs font-bold" style="color:${taskColor};">• ${taskLabel}</span>
+                ${statusBadge}
               </div>
               <p class="text-xs text-muted mt-1" style="overflow-wrap:anywhere;">
-                ${escapeHtml(t.date || '')}${t.name ? ` • ${escapeHtml(t.name)}` : ''}${t.train ? ` • ${escapeHtml(t.train)}` : ''}
+                ${escapeHtml(t.date || '')}${t.name ? ` • ${escapeHtml(t.name)}` : ''}${t.train ? ` • ${escapeHtml(t.train)}` : ''}${pnrTag}
               </p>
               <div class="mt-1">${amtHtml}</div>
             </div>
-            <button type="button" data-action="delete-money-log" data-id="${escapeHtml(t.ticketId)}" data-section="${section}"
-              class="icon-btn" style="width:30px;height:30px;border-radius:8px;font-size:13px;flex-shrink:0;" title="Remove from ${section} logs" aria-label="Remove from ${section} logs">
-              🗑️
-            </button>
+            <div class="row row-gap-xs" style="flex-shrink:0;">
+              ${entryStatus === 'archived' ? `
+                <button type="button" data-action="restore-money-log" data-id="${escapeHtml(t.ticketId)}"
+                  class="icon-btn" style="width:30px;height:30px;border-radius:8px;font-size:13px;flex-shrink:0;" title="Restore to Active Tickets" aria-label="Restore to Active Tickets">
+                  ↩
+                </button>
+              ` : ''}
+              <button type="button" data-action="delete-money-log" data-id="${escapeHtml(t.ticketId)}" data-section="${section}"
+                class="icon-btn" style="width:30px;height:30px;border-radius:8px;font-size:13px;flex-shrink:0;" title="Hide from ${section} logs" aria-label="Hide from ${section} logs">
+                🗑️
+              </button>
+            </div>
           </div>
         </div>`;
     }).join('');
@@ -1268,11 +1599,33 @@
         pnr: (fd.get('pnr') || '').toString().trim(),
         train: (fd.get('train') || '').toString().trim(),
         bookedBy: bookedByVal,
+        status: 'active',
         updatedAt: new Date().toISOString()
       };
-      tickets.unshift(newTicket);
-      queueTicketCloudUpsert(newTicket);
-      saveTicketsToStorage({ changedTicket: newTicket });
+
+      // Deduplicate by real 10-digit PNR to prevent double-counting in Money Logs
+      let savedTicket = newTicket;
+      let toastMsg = `Added ticket (${newTicket.date} • ${newTicket.trNo || newTicket.train})`;
+      if (isRealPnr(newTicket.pnr)) {
+        const dup = tickets.find(t => t && isRealPnr(t.pnr) && String(t.pnr).trim() === newTicket.pnr);
+        if (dup) {
+          const wasArchived = isArchivedTicket(dup);
+          Object.assign(dup, newTicket, { id: dup.id, status: 'active' });
+          delete dup.archivedAt;
+          savedTicket = dup;
+          toastMsg = wasArchived
+            ? `Restored & updated PNR ${newTicket.pnr} (no duplicate!)`
+            : `Updated existing PNR ${newTicket.pnr} (no duplicate!)`;
+        } else {
+          tickets.unshift(newTicket);
+        }
+      } else {
+        tickets.unshift(newTicket);
+      }
+
+      ticketViewMode = 'active';
+      queueTicketCloudUpsert(savedTicket);
+      saveTicketsToStorage({ changedTicket: savedTicket });
       renderTicketsTable();
       addForm.reset();
       if (addDateInput) addDateInput.value = getTodayISODate();
@@ -1280,7 +1633,7 @@
       bookedByCustomGroup?.classList.add('hidden');
       document.getElementById('addTicketPnrStatus')?.classList.add('hidden');
       addForm.classList.add('hidden');
-      notify(`Added ticket (${newTicket.date} • ${newTicket.trNo || newTicket.train})`, 'success');
+      notify(toastMsg, 'success');
     });
 
     const tbody = document.getElementById('ticketsTableBody');
@@ -1439,11 +1792,23 @@
       } else if (action === 'use-alert') {
         useTicketInGenerator(id);
       } else if (action === 'delete-row') {
+        if (archiveTicket(id)) {
+          const archivedObj = tickets.find(t => t.id === id);
+          saveTicketsToStorage({ changedTicket: archivedObj });
+          renderTicketsTable();
+          notify('Moved to Archived (kept in Firebase & Money Logs)', 'success');
+        }
+      } else if (action === 'restore-row') {
+        restoreTicketFromArchiveOrLedger(id);
+      } else if (action === 'delete-forever') {
+        if (typeof window.confirm === 'function' && !window.confirm('Permanently delete this ticket from Active/Archived Tickets and Firebase?\n\n(Its Money Log will remain unless hidden in Money tab.)')) {
+          return;
+        }
         tickets = tickets.filter(t => t.id !== id);
         queueTicketCloudDelete(id);
         saveTicketsToStorage({ skipLedgerSync: true });
         renderTicketsTable();
-        notify('Ticket row removed', 'success');
+        notify('Permanently deleted from Tickets & Firebase', 'success');
       }
     });
 
@@ -1509,31 +1874,71 @@
       notify('All filters reset', 'success');
     });
 
+    document.getElementById('btnTicketsViewActive')?.addEventListener('click', () => {
+      ticketViewMode = 'active';
+      renderTicketsTable();
+    });
+    document.getElementById('btnTicketsViewArchived')?.addEventListener('click', () => {
+      ticketViewMode = 'archived';
+      renderTicketsTable();
+    });
+
     document.getElementById('btnDeleteBeforeDate')?.addEventListener('click', () => {
       const cutoffISO = document.getElementById('cutoffDateInput')?.value;
       if (!cutoffISO) {
         notify('Select a cutoff date first', 'warning');
         return;
       }
-      const removedItems = tickets.filter(t => (t.date || '') < cutoffISO);
-      tickets = tickets.filter(t => (t.date || '') >= cutoffISO);
-      removedItems.forEach(t => queueTicketCloudDelete(t.id));
-      const removed = removedItems.length;
+      const targets = tickets.filter(t => !isArchivedTicket(t) && (t.date || '') < cutoffISO);
+      targets.forEach(t => {
+        archiveTicket(t.id);
+        syncTicketToMoneyLedger(t, false, true);
+      });
+      saveMoneyLedger();
       saveTicketsToStorage({ skipLedgerSync: true });
       renderTicketsTable();
-      notify(removed > 0 ? `Deleted ${removed} ticket(s) before ${cutoffISO}` : `No tickets older than ${cutoffISO}`, 'success');
+      notify(targets.length > 0 ? `Archived ${targets.length} ticket(s) before ${cutoffISO} (kept in Firebase & Money)` : `No active tickets older than ${cutoffISO}`, 'success');
     });
 
     document.getElementById('btnRemovePastTickets')?.addEventListener('click', () => {
       const todayISO = getTodayISODate();
-      const removedItems = tickets.filter(t => (t.date || '') < todayISO);
-      tickets = tickets.filter(t => (t.date || '') >= todayISO);
-      removedItems.forEach(t => queueTicketCloudDelete(t.id));
-      const removed = removedItems.length;
+      const targets = tickets.filter(t => !isArchivedTicket(t) && (t.date || '') < todayISO);
+      targets.forEach(t => {
+        archiveTicket(t.id);
+        syncTicketToMoneyLedger(t, false, true);
+      });
+      saveMoneyLedger();
       saveTicketsToStorage({ skipLedgerSync: true });
       renderTicketsTable();
-      notify(removed > 0 ? `Removed ${removed} past ticket(s) before ${todayISO}` : `All tickets are on or after ${todayISO}`, 'success');
+      notify(targets.length > 0 ? `Archived ${targets.length} past ticket(s) (kept in Firebase & Money)` : `All active tickets are on or after ${todayISO}`, 'success');
     });
+
+    document.querySelectorAll('[data-money-scope]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        moneyFilter.scope = btn.getAttribute('data-money-scope') || 'all';
+        renderAnalyticsCharts();
+        const logsModal = document.getElementById('money-logs-modal');
+        if (logsModal && logsModal.classList.contains('open')) renderMoneyLogsList(activeLogSection, true);
+      });
+    });
+
+    document.getElementById('moneyMonthFilter')?.addEventListener('change', (e) => {
+      moneyFilter.month = e.target.value || 'all';
+      renderAnalyticsCharts();
+    });
+    document.getElementById('moneyLogsMonthFilter')?.addEventListener('change', (e) => {
+      moneyFilter.month = e.target.value || 'all';
+      renderAnalyticsCharts();
+      renderMoneyLogsList(activeLogSection, true);
+    });
+    document.getElementById('moneyTaskFilter')?.addEventListener('change', (e) => {
+      moneyFilter.task = e.target.value || 'all';
+      renderAnalyticsCharts();
+      const logsModal = document.getElementById('money-logs-modal');
+      if (logsModal && logsModal.classList.contains('open')) renderMoneyLogsList(activeLogSection, true);
+    });
+    document.getElementById('btnCleanMoneyDuplicates')?.addEventListener('click', cleanDuplicateMoneyLogs);
+
     document.querySelector('.nav-item[data-tab="analytics"]')?.addEventListener('click', () => {
       renderAnalyticsCharts();
     });
@@ -1543,6 +1948,12 @@
     document.getElementById('btn-logs-wasted')?.addEventListener('click', () => openMoneyLogsModal('wasted'));
 
     document.getElementById('money-logs-list')?.addEventListener('click', (e) => {
+      const restoreBtn = e.target.closest('button[data-action="restore-money-log"]');
+      if (restoreBtn) {
+        const id = restoreBtn.getAttribute('data-id');
+        if (id) restoreTicketFromArchiveOrLedger(id);
+        return;
+      }
       const btn = e.target.closest('button[data-action="delete-money-log"]');
       if (!btn) return;
       const id = btn.getAttribute('data-id');
@@ -1605,8 +2016,7 @@
       updateGeneratorPreview(false);
     }
     if (!Array.isArray(sections) || sections.includes('tickets')) {
-      const badge = document.getElementById('ticketCountBadge');
-      if (badge) badge.textContent = `${tickets.length} Ticket${tickets.length === 1 ? '' : 's'}`;
+      updateTicketBadgeCounts();
       renderTicketsTable();
     }
     if (!Array.isArray(sections) || sections.includes('money_ledger') || sections.includes('tickets')) {

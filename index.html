@@ -27,9 +27,9 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" />
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/themes.css?v=3.2.1" />
-  <link rel="stylesheet" href="css/main.css?v=3.2.1" />
-  <link rel="stylesheet" href="css/animations.css?v=3.2.1" />
+  <link rel="stylesheet" href="css/themes.css?v=3.2.2" />
+  <link rel="stylesheet" href="css/main.css?v=3.2.2" />
+  <link rel="stylesheet" href="css/animations.css?v=3.2.2" />
 
   <style>
     /* ── Inline critical styles ── */
@@ -1001,10 +1001,16 @@
 
         <!-- Editable Data Table Card -->
         <div class="glass-card" style="padding:0;overflow:hidden;">
-          <div class="row row-between" style="padding:10px 14px;border-bottom:1px solid var(--glass-border);flex-wrap:wrap;gap:6px;">
-            <span class="text-xs text-muted">
-              Showing <strong id="visibleRowCount" class="text-accent">0</strong> of <strong id="totalRowCount">0</strong> tickets
-            </span>
+          <div class="row row-between" style="padding:10px 14px;border-bottom:1px solid var(--glass-border);flex-wrap:wrap;gap:8px;">
+            <div class="row row-gap-sm" style="align-items:center;flex-wrap:wrap;">
+              <div class="tas-seg-group" role="tablist" aria-label="Ticket View">
+                <button id="btnTicketsViewActive" type="button" class="tas-seg-btn active">Active (0)</button>
+                <button id="btnTicketsViewArchived" type="button" class="tas-seg-btn">Archived (0)</button>
+              </div>
+              <span class="text-xs text-muted">
+                Showing <strong id="visibleRowCount" class="text-accent">0</strong> of <strong id="totalRowCount">0</strong>
+              </span>
+            </div>
             <div class="row row-gap-sm" style="align-items:center;">
               <span class="text-xs text-muted">Sorted: <strong id="currentSortLabel" class="text-primary">Date (Earliest First)</strong></span>
               <button id="btnClearFilters" type="button" class="text-xs text-accent font-semibold" style="background:none;border:none;cursor:pointer;">Reset Filters</button>
@@ -1051,6 +1057,31 @@
             </div>
             <p class="text-xl font-black tracking-tight">Spent, Earned &amp; Wasted Breakdown</p>
             <p class="text-xs mt-1" style="opacity:0.85;">Auto-calculated from your Tickets Tracker (Price vs SellPrice)</p>
+          </div>
+        </div>
+
+        <!-- Smart Scope & Filters Bar -->
+        <div class="glass-card" style="padding:12px 14px;">
+          <div class="card-content stack stack-sm">
+            <div class="row row-between" style="flex-wrap:wrap;gap:8px;">
+              <div class="tas-seg-group" role="tablist" aria-label="Money Scope">
+                <button type="button" class="tas-seg-btn active" data-money-scope="all">All-Time</button>
+                <button type="button" class="tas-seg-btn" data-money-scope="active">Active</button>
+                <button type="button" class="tas-seg-btn" data-money-scope="archived">Archived</button>
+              </div>
+              <span id="money-scope-summary" class="text-xs text-muted font-semibold">0 active • 0 archived</span>
+            </div>
+            <div class="grid-2" style="gap:8px;">
+              <select id="moneyMonthFilter" class="input-field" style="padding:7px 10px;font-size:12px;" aria-label="Filter by Month">
+                <option value="all">All Months</option>
+              </select>
+              <select id="moneyTaskFilter" class="input-field" style="padding:7px 10px;font-size:12px;" aria-label="Filter by Category">
+                <option value="all">All Categories</option>
+                <option value="sell">Sell Only</option>
+                <option value="self">Self Only</option>
+                <option value="others">Others Only</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -1270,6 +1301,19 @@
         </div>
         <button class="icon-btn" style="flex-shrink:0;" onclick="UI.closeModal('money-logs-modal')" aria-label="Close">✕</button>
       </div>
+      <div class="tas-logs-toolbar">
+        <div class="tas-seg-group tas-seg-group-solid" role="tablist" aria-label="Logs Scope">
+          <button type="button" class="tas-seg-btn active" data-money-scope="all">All-Time</button>
+          <button type="button" class="tas-seg-btn" data-money-scope="active">Active</button>
+          <button type="button" class="tas-seg-btn" data-money-scope="archived">Archived</button>
+        </div>
+        <div class="row row-gap-xs" style="align-items:center;flex-wrap:wrap;">
+          <select id="moneyLogsMonthFilter" class="tas-logs-select" aria-label="Filter logs by month">
+            <option value="all">All Months</option>
+          </select>
+          <button type="button" id="btnCleanMoneyDuplicates" class="tas-logs-dupes-btn hidden">🧹 Clean Dupes</button>
+        </div>
+      </div>
       <div id="money-logs-list" class="mt-3"></div>
     </div>
   </div>
@@ -1365,15 +1409,15 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=3.2.1"></script>
-<script src="js/festivals.js?v=3.2.1"></script>
-<script src="js/firebase-config.js?v=3.2.1"></script>
-<script src="js/train-api.js?v=3.2.1"></script>
-<script src="js/coach-layout.js?v=3.2.1"></script>
-<script src="js/events-manager.js?v=3.2.1"></script>
-<script src="js/ui-components.js?v=3.2.1"></script>
-<script src="js/app.js?v=3.2.1"></script>
-<script src="js/ticket-studio.js?v=3.2.1"></script>
+<script src="js/arp-calculator.js?v=3.2.2"></script>
+<script src="js/festivals.js?v=3.2.2"></script>
+<script src="js/firebase-config.js?v=3.2.2"></script>
+<script src="js/train-api.js?v=3.2.2"></script>
+<script src="js/coach-layout.js?v=3.2.2"></script>
+<script src="js/events-manager.js?v=3.2.2"></script>
+<script src="js/ui-components.js?v=3.2.2"></script>
+<script src="js/app.js?v=3.2.2"></script>
+<script src="js/ticket-studio.js?v=3.2.2"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

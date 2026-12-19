@@ -1657,6 +1657,128 @@ select.input-field {
   color: #5b52e8;
 }
 
+/* ── Segmented Toggle & Money Logs Toolbar (Samsung Internet safe — no backdrop-filter) ── */
+.tas-seg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--glass-border);
+  flex-wrap: nowrap;
+}
+
+.tas-seg-group-solid {
+  background: #1a1a32;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="light"] .tas-seg-group-solid {
+  background: #e8e8f4;
+  border-color: rgba(0, 0, 0, 0.1);
+}
+
+.tas-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.tas-seg-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.tas-logs-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="light"] .tas-logs-toolbar {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+
+.tas-logs-select {
+  background: #1a1a32;
+  color: #f4f4f8;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  outline: none;
+}
+
+[data-theme="light"] .tas-logs-select {
+  background: #ffffff;
+  color: #1a1a2e;
+  border-color: rgba(0, 0, 0, 0.14);
+}
+
+.tas-logs-dupes-btn {
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: #2f2511;
+  color: #fbbf24;
+  border-radius: 8px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .tas-logs-dupes-btn {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #f59e0b;
+}
+
+.tas-log-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.tas-log-active {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+}
+
+.tas-log-archived {
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+[data-theme="light"] .tas-log-active {
+  background: #d1fae5;
+  color: #065f46;
+  border-color: #34d399;
+}
+
+[data-theme="light"] .tas-log-archived {
+  background: #e2e8f0;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
 /* ── Illustrated Train Rake & Top-View Coach Seat Layout (WhereIsMyTrain / RailOne style) ── */
 .tv-header-bar {
   display: flex;
