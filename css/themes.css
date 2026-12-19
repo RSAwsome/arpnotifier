@@ -5,6 +5,7 @@
 /* ── Dark Mode (default) ── */
 [data-theme="dark"],
 :root {
+  color-scheme: dark;
   --bg-primary: #080812;
   --bg-secondary: #0f0f1e;
   --bg-tertiary: #14142a;
@@ -53,6 +54,7 @@
 
 /* ── Light Mode ── */
 [data-theme="light"] {
+  color-scheme: light;
   --bg-primary: #f0f0f8;
   --bg-secondary: #e8e8f4;
   --bg-tertiary: #ffffff;

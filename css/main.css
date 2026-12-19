@@ -1507,16 +1507,46 @@ select.input-field {
   flex-shrink: 0;
 }
 
-/* ── Money Logs Modal ── */
+/* ── Money Logs Modal (hardened against Samsung Internet GPU/backdrop-filter black-screen bug) ── */
+#money-logs-modal.modal-overlay {
+  display: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(0, 0, 0, 0.72);
+  opacity: 1 !important;
+  transition: none !important;
+  transform: none !important;
+}
+
+#money-logs-modal.modal-overlay.open {
+  display: flex;
+  pointer-events: auto;
+}
+
 #money-logs-modal .modal-sheet {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 500px;
   max-height: 85vh;
   max-height: 85dvh;
+  height: auto;
   overflow: hidden;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  background: var(--modal-bg);
+  transform: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: #0f0f1e;
+  color: #f4f4f8;
+  opacity: 1 !important;
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+}
+
+[data-theme="light"] #money-logs-modal .modal-sheet {
+  background: #f5f5fc;
+  color: #1a1a2e;
 }
 
 #money-logs-modal .modal-handle,
@@ -1529,28 +1559,74 @@ select.input-field {
   align-items: flex-start;
 }
 
+#money-logs-modal .icon-btn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background-color var(--transition-fast);
+  transform: none !important;
+}
+
+#money-logs-modal .icon-btn::before {
+  display: none;
+}
+
+[data-theme="light"] #money-logs-modal .icon-btn {
+  background: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  color: #1a1a2e;
+}
+
 #money-logs-list {
+  display: block;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   touch-action: pan-y;
   padding-right: 4px;
-  padding-bottom: 12px;
+  padding-bottom: 16px;
+  position: relative;
+  z-index: 2;
 }
 
 .tas-money-log-item {
-  flex-shrink: 0;
-  padding: 10px 12px;
+  display: block;
+  margin-bottom: 8px;
+  padding: 12px 14px;
   border-radius: 12px;
-  background: var(--input-bg);
-  border: 1px solid var(--glass-border);
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  background: #1a1a32;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f4f8;
+  position: relative;
+  z-index: 1;
 }
 
-.tas-money-log-item:hover {
-  border-color: var(--accent-dim);
+.tas-money-log-item:last-child {
+  margin-bottom: 0;
+}
+
+.tas-money-log-item .text-muted {
+  color: #b4b4cf;
+}
+
+.tas-money-log-item .text-accent {
+  color: #a78bfa;
+}
+
+[data-theme="light"] .tas-money-log-item {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  color: #1a1a2e;
+}
+
+[data-theme="light"] .tas-money-log-item .text-muted {
+  color: #555575;
+}
+
+[data-theme="light"] .tas-money-log-item .text-accent {
+  color: #5b52e8;
 }
 
 /* ── Illustrated Train Rake & Top-View Coach Seat Layout (WhereIsMyTrain / RailOne style) ── */
