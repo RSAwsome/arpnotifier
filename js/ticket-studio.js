@@ -1270,8 +1270,7 @@
         renderTicketsTable();
         return;
       }
-      if (e.target.closest('.tas-task-select') || e.target.closest('.tas-booked-select')) {
-        renderTicketsTable();
+      if (e.target.closest('.tas-task-select') && !e.target.closest('.tas-booked-custom-input')) {
         return;
       }
       const cell = e.target.closest('.editable-cell');
