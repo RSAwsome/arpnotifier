@@ -858,7 +858,19 @@
       if (section === 'earned') return !t.hideEarned && !isNaN(price) && !isNaN(sellPrice) && sellPrice > price;
       if (section === 'wasted') return !t.hideWasted && !isNaN(price) && !isNaN(sellPrice) && sellPrice < price;
       return false;
-    });
+    }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+    const sectionTotal = filtered.reduce((sum, t) => {
+      const price = parseFloat(t.price) || 0;
+      const sellPrice = parseFloat(t.sellPrice) || 0;
+      if (section === 'spent') return sum + price;
+      if (section === 'earned') return sum + (sellPrice - price);
+      return sum + (price - sellPrice);
+    }, 0);
+    if (subEl) {
+      const prefix = section === 'earned' ? '+₹' : (section === 'wasted' ? '-₹' : '₹');
+      subEl.textContent = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} • Total: ${prefix}${Math.round(sectionTotal).toLocaleString('en-IN')} • ${subs[section] || ''}`;
+    }
 
     if (filtered.length === 0) {
       listEl.innerHTML = `<p class="text-sm text-muted text-center" style="padding:24px 8px;">No logs in this section yet.</p>`;
@@ -884,7 +896,7 @@
       }
 
       return `
-        <div class="glass-card" style="padding:10px 12px;border-radius:12px;background:var(--input-bg);">
+        <div class="glass-card" style="padding:10px 12px;border-radius:12px;background:var(--input-bg);flex-shrink:0;">
           <div class="row row-between" style="gap:10px;align-items:center;">
             <div style="min-width:0;flex:1;">
               <div class="row row-gap-xs" style="align-items:center;flex-wrap:wrap;">
