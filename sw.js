@@ -1,20 +1,20 @@
-const CACHE_NAME = 'arp-notifier-v3.2.6';
+const CACHE_NAME = 'arp-notifier-v3.2.7';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/main.css?v=3.2.6',
-  './css/themes.css?v=3.2.6',
-  './css/animations.css?v=3.2.6',
-  './js/app.js?v=3.2.6',
-  './js/firebase-config.js?v=3.2.6',
-  './js/arp-calculator.js?v=3.2.6',
-  './js/train-api.js?v=3.2.6',
-  './js/coach-layout.js?v=3.2.6',
-  './js/festivals.js?v=3.2.6',
-  './js/events-manager.js?v=3.2.6',
-  './js/ui-components.js?v=3.2.6',
-  './js/ticket-studio.js?v=3.2.6',
+  './css/main.css?v=3.2.7',
+  './css/themes.css?v=3.2.7',
+  './css/animations.css?v=3.2.7',
+  './js/app.js?v=3.2.7',
+  './js/firebase-config.js?v=3.2.7',
+  './js/arp-calculator.js?v=3.2.7',
+  './js/train-api.js?v=3.2.7',
+  './js/coach-layout.js?v=3.2.7',
+  './js/festivals.js?v=3.2.7',
+  './js/events-manager.js?v=3.2.7',
+  './js/ui-components.js?v=3.2.7',
+  './js/ticket-studio.js?v=3.2.7',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];

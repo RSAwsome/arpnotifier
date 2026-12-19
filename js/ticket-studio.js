@@ -552,7 +552,7 @@
     else moneyLedger.unshift(entry);
     if (shouldSave) saveMoneyLedger();
     if (syncToCloud && window.FirebaseManager && typeof window.FirebaseManager.queueUpsert === 'function') {
-      window.FirebaseManager.queueUpsert('money_ledger', entry.ticketId, entry);
+      window.FirebaseManager.queueUpsert('money_ledger', entry.ticketId, entry, 150);
     }
   }
 
@@ -565,7 +565,7 @@
     if (!ticket || !ticket.id) return;
     ticket.updatedAt = new Date().toISOString();
     if (window.FirebaseManager && typeof window.FirebaseManager.queueUpsert === 'function') {
-      window.FirebaseManager.queueUpsert('tickets', ticket.id, ticket);
+      window.FirebaseManager.queueUpsert('tickets', ticket.id, ticket, 150);
     }
   }
 
@@ -2081,6 +2081,14 @@
         window.UI.closeModal('archive-ticket-modal');
       }
       notify('Added expired ticket to Money Archive (kept out of Active Tickets)', 'success');
+    });
+
+    document.querySelectorAll('.nav-item').forEach(nav => {
+      nav.addEventListener('click', () => {
+        if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('editable-cell')) {
+          document.activeElement.blur();
+        }
+      });
     });
 
     document.querySelector('.nav-item[data-tab="analytics"]')?.addEventListener('click', () => {
