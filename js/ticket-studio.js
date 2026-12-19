@@ -74,7 +74,12 @@
   let moneyLedger = [];
   let activeLogSection = 'spent';
   let ticketViewMode = 'active'; // 'active' | 'archived'
-  let moneyFilter = { scope: 'all', month: 'all', task: 'all' };
+  let moneyFilter = { scope: 'all', year: 'all', month: 'all', task: 'all' };
+
+  function getJourneyYear(dateStr) {
+    const m = String(dateStr || '').trim().match(/^(\d{4})/);
+    return m ? m[1] : '';
+  }
   let sortState = { key: 'date', dir: 'asc' };
   let filterState = { search: '', task: 'all', fromDate: '', toDate: '', status: 'all', name: 'all', route: 'all' };
 
@@ -130,12 +135,26 @@
     return name ? `${name} ${y}` : ym;
   }
 
+  function getAvailableMoneyYears() {
+    const years = new Set();
+    moneyLedger.forEach(t => {
+      if (!t || typeof t !== 'object') return;
+      const y = String(t.journeyYear || getJourneyYear(t.date) || '').trim();
+      if (/^\d{4}$/.test(y)) years.add(y);
+    });
+    return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }
+
   function getAvailableMoneyMonths() {
     const months = new Set();
     moneyLedger.forEach(t => {
       if (!t || typeof t !== 'object') return;
       const d = String(t.date || '').trim();
-      if (/^\d{4}-\d{2}/.test(d)) months.add(d.slice(0, 7));
+      if (/^\d{4}-\d{2}/.test(d)) {
+        if (moneyFilter.year === 'all' || d.startsWith(moneyFilter.year)) {
+          months.add(d.slice(0, 7));
+        }
+      }
     });
     return Array.from(months).sort((a, b) => b.localeCompare(a));
   }
@@ -144,6 +163,8 @@
     if (!entry || typeof entry !== 'object') return false;
     const status = getLedgerEntryStatus(entry);
     if (moneyFilter.scope !== 'all' && status !== moneyFilter.scope) return false;
+    const yr = String(entry.journeyYear || getJourneyYear(entry.date) || '').trim();
+    if (moneyFilter.year !== 'all' && yr !== moneyFilter.year) return false;
     if (moneyFilter.month !== 'all') {
       const d = String(entry.date || '').trim();
       if (!d.startsWith(moneyFilter.month)) return false;
@@ -512,6 +533,7 @@
       trNo: ticket.trNo || '',
       train: ticket.train || '',
       date: ticket.date || '',
+      journeyYear: ticket.journeyYear || getJourneyYear(ticket.date),
       src: ticket.src || '',
       dest: ticket.dest || '',
       name: ticket.name || '',
@@ -1068,6 +1090,15 @@
       btn.classList.toggle('active', btn.getAttribute('data-money-scope') === moneyFilter.scope);
     });
 
+    const yearSel = document.getElementById('moneyYearFilter');
+    const years = getAvailableMoneyYears();
+    if (yearSel) {
+      yearSel.innerHTML = `<option value="all">All Years</option>` +
+        years.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('');
+      yearSel.value = years.includes(moneyFilter.year) ? moneyFilter.year : 'all';
+    }
+    if (moneyFilter.year !== 'all' && !years.includes(moneyFilter.year)) moneyFilter.year = 'all';
+
     const monthSel = document.getElementById('moneyMonthFilter');
     const modalMonthSel = document.getElementById('moneyLogsMonthFilter');
     const months = getAvailableMoneyMonths();
@@ -1245,8 +1276,9 @@
     }, 0);
     if (subEl) {
       const prefix = section === 'earned' ? '+₹' : (section === 'wasted' ? '-₹' : '₹');
+      const yearTag = moneyFilter.year !== 'all' ? ` • ${moneyFilter.year}` : '';
       const monthTag = moneyFilter.month !== 'all' ? ` • ${formatMonthLabel(moneyFilter.month)}` : '';
-      subEl.textContent = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} • ${prefix}${Math.round(sectionTotal).toLocaleString('en-IN')} • ${scopeLabel}${monthTag}`;
+      subEl.textContent = `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'} • ${prefix}${Math.round(sectionTotal).toLocaleString('en-IN')} • ${scopeLabel}${yearTag}${monthTag}`;
     }
 
     if (filtered.length === 0) {
@@ -1922,6 +1954,13 @@
       });
     });
 
+    document.getElementById('moneyYearFilter')?.addEventListener('change', (e) => {
+      moneyFilter.year = e.target.value || 'all';
+      moneyFilter.month = 'all';
+      renderAnalyticsCharts();
+      const logsModal = document.getElementById('money-logs-modal');
+      if (logsModal && logsModal.classList.contains('open')) renderMoneyLogsList(activeLogSection, true);
+    });
     document.getElementById('moneyMonthFilter')?.addEventListener('change', (e) => {
       moneyFilter.month = e.target.value || 'all';
       renderAnalyticsCharts();
@@ -2016,6 +2055,7 @@
         trNo: (fd.get('trNo') || '').toString().trim(),
         train: (fd.get('train') || '').toString().trim(),
         date: (fd.get('date') || '').toString().trim(),
+        journeyYear: getJourneyYear((fd.get('date') || '').toString().trim()),
         src: (fd.get('src') || '').toString().trim().toUpperCase(),
         dest: (fd.get('dest') || '').toString().trim().toUpperCase(),
         name: (fd.get('name') || '').toString().trim(),

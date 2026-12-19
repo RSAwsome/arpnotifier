@@ -504,11 +504,11 @@ const FirebaseManager = {
         newSeen.add(id);
         changed = true;
       } else if (loc && !rem) {
-        if (seenSet.has(id)) {
+        if (seenSet.has(id) && remoteMap.size > 0) {
           // Was previously on Firestore, now gone -> deleted on another device
           changed = true;
         } else {
-          // Created locally before cloud sync -> keep & queue upload!
+          // Created locally before cloud sync (or cloud collection empty) -> keep & queue upload!
           const stamped = { ...loc, updatedAt: loc.updatedAt || loc.createdAt || new Date().toISOString() };
           mergedMap.set(id, stamped);
           this.queueUpsert(collectionName, id, stamped, 200);
@@ -608,6 +608,11 @@ const FirebaseManager = {
       if (glRes.status === 'fulfilled' && glRes.value.changed) updatedSections.push('generator_live');
       if (gdRes.status === 'fulfilled' && gdRes.value.changed) updatedSections.push('generator_draft');
       if (crRes.status === 'fulfilled' && crRes.value.changed) updatedSections.push('custom_rakes');
+
+      // 3. Immediately flush any local-only records that were queued during merge
+      if (this.getPendingCount() > 0) {
+        await this.flushSyncQueue();
+      }
 
       // Capture any sync error if one of the collections failed
       const rejected = [evRes, tkRes, mlRes, glRes, gdRes, crRes].find(r => r.status === 'rejected');
