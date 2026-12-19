@@ -580,6 +580,7 @@ select.input-field {
 .row { display: flex; flex-direction: row; align-items: center; }
 .row-between { justify-content: space-between; }
 .row-center { justify-content: center; }
+.row-gap-xs { gap: 4px; }
 .row-gap-sm { gap: 8px; }
 .row-gap-md { gap: 12px; }
 
@@ -1504,6 +1505,52 @@ select.input-field {
   height: 10px;
   border-radius: 3px;
   flex-shrink: 0;
+}
+
+/* ── Money Logs Modal ── */
+#money-logs-modal .modal-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  max-height: 85dvh;
+  overflow: hidden;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--modal-bg);
+}
+
+#money-logs-modal .modal-handle,
+#money-logs-modal .modal-logs-header {
+  flex-shrink: 0;
+}
+
+#money-logs-modal .modal-logs-header {
+  gap: 10px;
+  align-items: flex-start;
+}
+
+#money-logs-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding-right: 4px;
+  padding-bottom: 12px;
+}
+
+.tas-money-log-item {
+  flex-shrink: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--input-bg);
+  border: 1px solid var(--glass-border);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.tas-money-log-item:hover {
+  border-color: var(--accent-dim);
 }
 
 /* ── Illustrated Train Rake & Top-View Coach Seat Layout (WhereIsMyTrain / RailOne style) ── */

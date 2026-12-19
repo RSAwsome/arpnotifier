@@ -27,9 +27,9 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" />
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/themes.css?v=3.1.8" />
-  <link rel="stylesheet" href="css/main.css?v=3.1.8" />
-  <link rel="stylesheet" href="css/animations.css?v=3.1.8" />
+  <link rel="stylesheet" href="css/themes.css?v=3.1.9" />
+  <link rel="stylesheet" href="css/main.css?v=3.1.9" />
+  <link rel="stylesheet" href="css/animations.css?v=3.1.9" />
 
   <style>
     /* ── Inline critical styles ── */
@@ -1259,14 +1259,14 @@
   <div id="money-logs-modal" class="modal-overlay" role="dialog" aria-modal="true">
     <div class="modal-sheet">
       <div class="modal-handle"></div>
-      <div class="row row-between mb-2">
-        <div>
+      <div class="row row-between modal-logs-header mb-2">
+        <div style="min-width:0;flex:1;">
           <h2 class="text-lg font-bold" id="money-logs-title">📋 Money Logs</h2>
           <p class="text-xs text-muted" id="money-logs-subtitle">Retained even after deleting tickets</p>
         </div>
-        <button class="icon-btn" onclick="UI.closeModal('money-logs-modal')" aria-label="Close">✕</button>
+        <button class="icon-btn" style="flex-shrink:0;" onclick="UI.closeModal('money-logs-modal')" aria-label="Close">✕</button>
       </div>
-      <div id="money-logs-list" class="stack stack-sm mt-3" style="max-height:58vh;overflow-y:auto;padding-right:2px;"></div>
+      <div id="money-logs-list" class="stack stack-sm mt-3"></div>
     </div>
   </div>
 
@@ -1331,15 +1331,15 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=3.1.8"></script>
-<script src="js/festivals.js?v=3.1.8"></script>
-<script src="js/firebase-config.js?v=3.1.8"></script>
-<script src="js/train-api.js?v=3.1.8"></script>
-<script src="js/coach-layout.js?v=3.1.8"></script>
-<script src="js/events-manager.js?v=3.1.8"></script>
-<script src="js/ui-components.js?v=3.1.8"></script>
-<script src="js/app.js?v=3.1.8"></script>
-<script src="js/ticket-studio.js?v=3.1.8"></script>
+<script src="js/arp-calculator.js?v=3.1.9"></script>
+<script src="js/festivals.js?v=3.1.9"></script>
+<script src="js/firebase-config.js?v=3.1.9"></script>
+<script src="js/train-api.js?v=3.1.9"></script>
+<script src="js/coach-layout.js?v=3.1.9"></script>
+<script src="js/events-manager.js?v=3.1.9"></script>
+<script src="js/ui-components.js?v=3.1.9"></script>
+<script src="js/app.js?v=3.1.9"></script>
+<script src="js/ticket-studio.js?v=3.1.9"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

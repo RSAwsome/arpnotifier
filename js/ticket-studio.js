@@ -386,15 +386,23 @@
     } catch (e) {}
   }
 
+  function parseMoneyValue(val) {
+    if (val === undefined || val === null) return NaN;
+    const cleaned = String(val).replace(/[₹,\s]/g, '');
+    if (!cleaned) return NaN;
+    const num = parseFloat(cleaned);
+    return isFinite(num) ? num : NaN;
+  }
+
   function saveMoneyLedger() {
     try {
       localStorage.setItem(STORAGE_KEYS.MONEY_LEDGER, JSON.stringify(moneyLedger));
     } catch (e) {}
   }
 
-  function syncTicketToMoneyLedger(ticket) {
+  function syncTicketToMoneyLedger(ticket, shouldSave = true) {
     if (!ticket || !ticket.id) return;
-    const idx = moneyLedger.findIndex(m => m.ticketId === ticket.id);
+    const idx = moneyLedger.findIndex(m => m && m.ticketId === ticket.id);
     const existing = idx >= 0 ? moneyLedger[idx] : {};
     const entry = {
       ticketId: ticket.id,
@@ -412,15 +420,16 @@
       hideSpent: !!existing.hideSpent,
       hideEarned: !!existing.hideEarned,
       hideWasted: !!existing.hideWasted,
-      updatedAt: new Date().toISOString()
+      updatedAt: existing.updatedAt || new Date().toISOString()
     };
     if (idx >= 0) moneyLedger[idx] = entry;
     else moneyLedger.unshift(entry);
-    saveMoneyLedger();
+    if (shouldSave) saveMoneyLedger();
   }
 
   function syncAllTicketsToLedger() {
-    tickets.forEach(t => syncTicketToMoneyLedger(t));
+    tickets.forEach(t => syncTicketToMoneyLedger(t, false));
+    saveMoneyLedger();
   }
 
   /* ── Tab 5: Ticket Tracker Logic ── */
@@ -523,8 +532,8 @@
         return (a.date || '').localeCompare(b.date || '') * mult;
       }
       if (numericCols.has(key)) {
-        const na = parseFloat(a[key]) || 0;
-        const nb = parseFloat(b[key]) || 0;
+        const na = (key === 'price' || key === 'sellPrice' ? parseMoneyValue(a[key]) : parseFloat(a[key])) || 0;
+        const nb = (key === 'price' || key === 'sellPrice' ? parseMoneyValue(b[key]) : parseFloat(b[key])) || 0;
         return (na - nb) * mult;
       }
       return String(a[key] || '').localeCompare(String(b[key] || ''), undefined, { sensitivity: 'base' }) * mult;
@@ -605,8 +614,8 @@
           </td>`;
       }
       if (col === 'sellPrice') {
-        const pNum = parseFloat(ticket.price);
-        const sNum = parseFloat(val);
+        const pNum = parseMoneyValue(ticket.price);
+        const sNum = parseMoneyValue(val);
         let extraStyle = 'color:var(--text-muted);';
         if (!isNaN(pNum) && !isNaN(sNum)) {
           if (sNum > pNum) extraStyle = 'color:#34d399;font-weight:700;';
@@ -766,8 +775,9 @@
     const wastedItems = [];
 
     moneyLedger.forEach(t => {
-      const price = parseFloat(t.price);
-      const sellPrice = parseFloat(t.sellPrice);
+      if (!t || typeof t !== 'object') return;
+      const price = parseMoneyValue(t.price);
+      const sellPrice = parseMoneyValue(t.sellPrice);
       const taskVal = normalizeTask(t.task);
 
       if (!t.hideSpent && !isNaN(price) && price > 0) {
@@ -846,7 +856,7 @@
     );
   }
 
-  function renderMoneyLogsList(section) {
+  function renderMoneyLogsList(section, resetScroll = false) {
     activeLogSection = section;
     const titleEl = document.getElementById('money-logs-title');
     const subEl = document.getElementById('money-logs-subtitle');
@@ -867,17 +877,22 @@
     if (subEl) subEl.textContent = subs[section] || '';
 
     const filtered = moneyLedger.filter(t => {
-      const price = parseFloat(t.price);
-      const sellPrice = parseFloat(t.sellPrice);
+      if (!t || typeof t !== 'object') return false;
+      const price = parseMoneyValue(t.price);
+      const sellPrice = parseMoneyValue(t.sellPrice);
       if (section === 'spent') return !t.hideSpent && !isNaN(price) && price > 0;
       if (section === 'earned') return !t.hideEarned && !isNaN(price) && !isNaN(sellPrice) && sellPrice > price;
       if (section === 'wasted') return !t.hideWasted && !isNaN(price) && !isNaN(sellPrice) && sellPrice < price;
       return false;
-    }).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    }).sort((a, b) => {
+      const dateCmp = String(b.date || '').localeCompare(String(a.date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+    });
 
     const sectionTotal = filtered.reduce((sum, t) => {
-      const price = parseFloat(t.price) || 0;
-      const sellPrice = parseFloat(t.sellPrice) || 0;
+      const price = parseMoneyValue(t.price) || 0;
+      const sellPrice = parseMoneyValue(t.sellPrice) || 0;
       if (section === 'spent') return sum + price;
       if (section === 'earned') return sum + (sellPrice - price);
       return sum + (price - sellPrice);
@@ -889,12 +904,13 @@
 
     if (filtered.length === 0) {
       listEl.innerHTML = `<p class="text-sm text-muted text-center" style="padding:24px 8px;">No logs in this section yet.</p>`;
+      if (resetScroll) listEl.scrollTop = 0;
       return;
     }
 
     listEl.innerHTML = filtered.map(t => {
-      const price = parseFloat(t.price) || 0;
-      const sellPrice = parseFloat(t.sellPrice);
+      const price = parseMoneyValue(t.price) || 0;
+      const sellPrice = parseMoneyValue(t.sellPrice);
       const taskVal = normalizeTask(t.task);
       const taskLabel = taskVal.toUpperCase();
       const taskColor = taskVal === 'sell' ? '#f87171' : (taskVal === 'self' ? '#34d399' : '#fb923c');
@@ -911,7 +927,7 @@
       }
 
       return `
-        <div class="glass-card" style="padding:10px 12px;border-radius:12px;background:var(--input-bg);flex-shrink:0;">
+        <div class="tas-money-log-item">
           <div class="row row-between" style="gap:10px;align-items:center;">
             <div style="min-width:0;flex:1;">
               <div class="row row-gap-xs" style="align-items:center;flex-wrap:wrap;">
@@ -919,24 +935,27 @@
                 <span class="text-xs font-bold text-primary">${escapeHtml((t.src || '').toUpperCase())} → ${escapeHtml((t.dest || '').toUpperCase())}</span>
                 <span class="text-xs font-bold" style="color:${taskColor};">• ${taskLabel}</span>
               </div>
-              <p class="text-xs text-muted mt-1">
+              <p class="text-xs text-muted mt-1" style="overflow-wrap:anywhere;">
                 ${escapeHtml(t.date || '')}${t.name ? ` • ${escapeHtml(t.name)}` : ''}${t.train ? ` • ${escapeHtml(t.train)}` : ''}
               </p>
               <div class="mt-1">${amtHtml}</div>
             </div>
             <button type="button" data-action="delete-money-log" data-id="${escapeHtml(t.ticketId)}" data-section="${section}"
-              class="icon-btn" style="width:30px;height:30px;border-radius:8px;font-size:13px;flex-shrink:0;" title="Remove from ${section} logs">
+              class="icon-btn" style="width:30px;height:30px;border-radius:8px;font-size:13px;flex-shrink:0;" title="Remove from ${section} logs" aria-label="Remove from ${section} logs">
               🗑️
             </button>
           </div>
         </div>`;
     }).join('');
+    if (resetScroll) listEl.scrollTop = 0;
   }
 
   function openMoneyLogsModal(section) {
-    renderMoneyLogsList(section);
+    renderMoneyLogsList(section, true);
     if (typeof window.UI !== 'undefined' && typeof window.UI.openModal === 'function') {
       window.UI.openModal('money-logs-modal');
+    } else {
+      document.getElementById('money-logs-modal')?.classList.add('open');
     }
   }
 
@@ -1494,7 +1513,9 @@
       const savedLedger = localStorage.getItem(STORAGE_KEYS.MONEY_LEDGER);
       if (savedLedger) {
         const parsedLedger = JSON.parse(savedLedger);
-        moneyLedger = Array.isArray(parsedLedger) ? parsedLedger : [];
+        moneyLedger = Array.isArray(parsedLedger)
+          ? parsedLedger.filter(item => item && typeof item === 'object')
+          : [];
       }
     } catch (e) {
       moneyLedger = [];
