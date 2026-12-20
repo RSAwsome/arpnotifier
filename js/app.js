@@ -2032,6 +2032,8 @@ function renderAuthState(user) {
   const roleBadge = document.getElementById('auth-role-badge');
   const emailEl = document.getElementById('auth-user-email');
   const uidEl = document.getElementById('auth-user-uid');
+  const providersEl = document.getElementById('auth-providers-label');
+  const linkPwBtn = document.getElementById('btn-link-password');
   const signOutBtn = document.getElementById('btn-sign-out');
 
   if (user) {
@@ -2044,6 +2046,13 @@ function renderAuthState(user) {
     }
     if (emailEl) emailEl.textContent = user.email || '—';
     if (uidEl) uidEl.textContent = user.uid || '—';
+    if (providersEl) {
+      const methods = [];
+      if (user.hasGoogle) methods.push('Google');
+      if (user.hasPassword) methods.push('Password');
+      providersEl.textContent = methods.length ? methods.join(' + ') : 'Email';
+    }
+    if (linkPwBtn) linkPwBtn.classList.toggle('hidden', !!user.hasPassword);
     if (signOutBtn) signOutBtn.disabled = false;
     UI.closeModal('auth-modal');
   } else {
@@ -2055,6 +2064,8 @@ function renderAuthState(user) {
     }
     if (emailEl) emailEl.textContent = 'Not signed in';
     if (uidEl) uidEl.textContent = '—';
+    if (providersEl) providersEl.textContent = '—';
+    if (linkPwBtn) linkPwBtn.classList.add('hidden');
     if (signOutBtn) signOutBtn.disabled = true;
     UI.openModal('auth-modal');
   }
@@ -2094,6 +2105,27 @@ function setupAuthUI() {
   document.getElementById('btn-open-auth-modal')?.addEventListener('click', () => {
     UI.closeModal('settings-modal');
     UI.openModal('auth-modal');
+  });
+
+  document.getElementById('btn-link-password')?.addEventListener('click', async () => {
+    const user = FirebaseManager.getCurrentUser();
+    if (!user) return;
+    const pw = window.prompt(`Enter a password (min 6 chars) to link Email/Password login to ${user.email}:`);
+    if (!pw) return;
+    if (pw.length < 6) {
+      UI.toast('Password must be at least 6 characters', 'warning');
+      return;
+    }
+    try {
+      await FirebaseManager.linkPasswordToCurrentUser(pw);
+      UI.toast('Password linked! Both Google & Email/Password now work on this account.', 'success');
+    } catch (err) {
+      if (err?.code === 'auth/requires-recent-login') {
+        UI.toast('Sign out and sign back in with Google, then tap Link Password right away.', 'warning');
+      } else {
+        UI.toast(err?.message || 'Could not link password', 'warning');
+      }
+    }
   });
 
   document.getElementById('btn-sign-out')?.addEventListener('click', async () => {

@@ -27,9 +27,9 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" />
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/themes.css?v=3.3.2" />
-  <link rel="stylesheet" href="css/main.css?v=3.3.2" />
-  <link rel="stylesheet" href="css/animations.css?v=3.3.2" />
+  <link rel="stylesheet" href="css/themes.css?v=3.3.3" />
+  <link rel="stylesheet" href="css/main.css?v=3.3.3" />
+  <link rel="stylesheet" href="css/animations.css?v=3.3.3" />
 
   <style>
     /* ── Inline critical styles ── */
@@ -1429,7 +1429,14 @@
                 <span class="text-xs text-muted">User ID</span>
                 <span id="auth-user-uid" class="text-xs font-mono text-muted" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;">—</span>
               </div>
+              <div class="row row-between">
+                <span class="text-xs text-muted">Sign-In Methods</span>
+                <span id="auth-providers-label" class="text-xs font-semibold text-secondary">—</span>
+              </div>
             </div>
+            <button type="button" id="btn-link-password" class="btn btn-glass btn-sm mb-2 hidden" style="width:100%;">
+              🔗 Link Email Password (Keep Google + Password)
+            </button>
             <div class="grid-2" style="gap:8px;">
               <button type="button" id="btn-open-auth-modal" class="btn btn-primary btn-sm">🔑 Switch / Login</button>
               <button type="button" id="btn-sign-out" class="btn btn-glass btn-sm" style="color:#f87171;">🚪 Sign Out</button>
@@ -1498,7 +1505,7 @@
             <div class="stack stack-sm">
               <div class="row row-between">
                 <span class="text-xs text-muted">Version</span>
-                <span class="text-xs font-mono">3.3.2</span>
+                <span class="text-xs font-mono">3.3.3</span>
               </div>
               <div class="row row-between">
                 <span class="text-xs text-muted">ARP Days</span>
@@ -1566,15 +1573,15 @@
 </div><!-- /app -->
 
 <!-- Scripts (defer loaded for performance) -->
-<script src="js/arp-calculator.js?v=3.3.2"></script>
-<script src="js/festivals.js?v=3.3.2"></script>
-<script src="js/firebase-config.js?v=3.3.2"></script>
-<script src="js/train-api.js?v=3.3.2"></script>
-<script src="js/coach-layout.js?v=3.3.2"></script>
-<script src="js/events-manager.js?v=3.3.2"></script>
-<script src="js/ui-components.js?v=3.3.2"></script>
-<script src="js/app.js?v=3.3.2"></script>
-<script src="js/ticket-studio.js?v=3.3.2"></script>
+<script src="js/arp-calculator.js?v=3.3.3"></script>
+<script src="js/festivals.js?v=3.3.3"></script>
+<script src="js/firebase-config.js?v=3.3.3"></script>
+<script src="js/train-api.js?v=3.3.3"></script>
+<script src="js/coach-layout.js?v=3.3.3"></script>
+<script src="js/events-manager.js?v=3.3.3"></script>
+<script src="js/ui-components.js?v=3.3.3"></script>
+<script src="js/app.js?v=3.3.3"></script>
+<script src="js/ticket-studio.js?v=3.3.3"></script>
 
 <script>
   // ── Body fade-in after CSS loads ──

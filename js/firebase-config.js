@@ -101,6 +101,7 @@ const FirebaseManager = {
         const {
           getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
           GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
+          EmailAuthProvider, linkWithCredential,
           sendPasswordResetEmail, signOut
         } = await import('https://www.gstatic.com/firebasejs/10.14.0/firebase-auth.js');
 
@@ -117,6 +118,7 @@ const FirebaseManager = {
         this._authApi = {
           signInWithEmailAndPassword, createUserWithEmailAndPassword,
           GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+          EmailAuthProvider, linkWithCredential,
           sendPasswordResetEmail, signOut
         };
 
@@ -131,6 +133,8 @@ const FirebaseManager = {
               email: user.email || '',
               displayName: user.displayName || '',
               photoURL: user.photoURL || '',
+              hasPassword: (user.providerData || []).some(p => p.providerId === 'password'),
+              hasGoogle: (user.providerData || []).some(p => p.providerId === 'google.com'),
               role: (user.uid === ADMIN_UID || (user.email || '').toLowerCase() === ADMIN_EMAIL) ? 'admin' : 'user'
             } : null;
             this._authReady = true;
@@ -321,6 +325,24 @@ const FirebaseManager = {
     await this.init();
     if (!_auth || !this._authApi) throw new Error('Firebase Auth unavailable');
     await this._authApi.sendPasswordResetEmail(_auth, String(email || '').trim());
+  },
+
+  async linkPasswordToCurrentUser(newPassword) {
+    await this.init();
+    if (!_auth || !_auth.currentUser || !this._authApi) {
+      throw new Error('Sign in first before linking a password');
+    }
+    const email = _auth.currentUser.email;
+    if (!email) throw new Error('Current account has no email address');
+    const pw = String(newPassword || '');
+    if (pw.length < 6) throw new Error('Password must be at least 6 characters');
+    const cred = this._authApi.EmailAuthProvider.credential(email, pw);
+    await this._authApi.linkWithCredential(_auth.currentUser, cred);
+    if (this._authUser) {
+      this._authUser.hasPassword = true;
+      this._emitAuthChanged();
+    }
+    return true;
   },
 
   async signOutUser() {
